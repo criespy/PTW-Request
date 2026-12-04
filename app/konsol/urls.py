@@ -13,9 +13,19 @@ urlpatterns = [
     path("konsol/antrean-hse/", views.DaftarAntreanHse.as_view(), name="antrean-hse"),
     path("konsol/izin/<int:pk>/", views.DetailIzin.as_view(), name="detail-izin"),
     path(
+        "konsol/izin/<int:pk>/pdf/",
+        views.UnduhPdfIzin.as_view(),
+        name="unduh-pdf",
+    ),
+    path(
         "konsol/izin/<int:pk>/kirim-ulang/",
         views.KirimUlangEmail.as_view(),
         name="kirim-ulang",
+    ),
+    path(
+        "konsol/penutupan/<int:pk>/kirim-ulang/",
+        views.KirimUlangEmailPenutupan.as_view(),
+        name="kirim-ulang-penutupan",
     ),
     path("konsol/pengguna/", views.DaftarPengguna.as_view(), name="pengguna"),
     path(

@@ -24,6 +24,7 @@ from data_master.models import (
     Area,
     HariLibur,
     ItemChecklist,
+    ItemChecklistPenutupan,
     JenisPekerjaan,
     Karyawan,
     PenyetujuArea,
@@ -39,7 +40,11 @@ from permohonan.models import (
     PermohonanIzinKerja,
     PermohonanPekerja,
     PermohonanPekerjaan,
+    PermohonanPenutupan,
+    PermohonanPenutupanChecklist,
     PermohonanPersetujuan,
+    PermohonanPersetujuanPenutupan,
+    StatusPenutupan,
     StatusPermohonan,
     TingkatPersetujuan,
     UrutanNomorIzin,
@@ -919,5 +924,509 @@ def kirim_ulang_email_tahap(permohonan, base_url=""):
         LogAudit.Kejadian.EMAIL_DIKIRIM_ULANG,
         tingkat=tingkat,
         detail={"penerima": terkirim},
+    )
+    return terkirim
+
+
+# ------------------------------------------------------------------ penutupan
+# Slice 3: Formulir Penutupan + persetujuan penutupan (Rencana §4, §5.5).
+# Satu fungsi layanan per perubahan status, seperti alur pembuka di atas;
+# view tidak pernah memperbarui status secara langsung. Direktur tidak
+# ikut menyetujui penutupan, walaupun ia menyetujui pengajuannya.
+
+TINGKAT_PENUTUPAN = [
+    TingkatPersetujuan.PEMBERI_KERJA,
+    TingkatPersetujuan.AREA,
+    TingkatPersetujuan.HSE,
+]
+
+STATUS_PENUTUPAN_TINGKAT = {
+    TingkatPersetujuan.PEMBERI_KERJA: StatusPenutupan.MENUNGGU_PEMBERI_KERJA,
+    TingkatPersetujuan.AREA: StatusPenutupan.MENUNGGU_AREA,
+    TingkatPersetujuan.HSE: StatusPenutupan.MENUNGGU_HSE,
+}
+
+GARAM_TOKEN_PENUTUPAN = "penutupan-ptw"
+
+
+def ajukan_penutupan(permohonan, data, base_url=""):
+    """Simpan satu Formulir Penutupan dalam satu transaksi (Rencana §5.5).
+
+    ``data`` adalah ``cleaned_data`` dari ``FormulirPenutupan``:
+    tanggal_selesai_aktual, jam_selesai_aktual, ada_insiden,
+    uraian_insiden, catatan_penutupan, jawaban_penutupan
+    (dict pk item → (jawaban, keterangan)).
+
+    Aturan: hanya permit APPROVED yang dapat ditutup; pengajuan
+    penutupan hanya sejak hari terakhir jadwal (Sampai Tanggal);
+    semua item wajib harus dijawab; jawaban "Tidak" pada item wajib
+    wajib disertai Keterangan; insiden wajib diuraikan. Penutupan
+    yang ditolak dapat diajukan ulang sebagai baris baru.
+    """
+    hari_ini = timezone.localdate()
+    if permohonan.status != StatusPermohonan.DISETUJUI:
+        raise ValidationError(
+            "Hanya permit yang sudah disetujui (APPROVED) yang dapat "
+            "ditutup."
+        )
+    if hari_ini < permohonan.tanggal_selesai:
+        raise ValidationError(
+            "Formulir Penutupan baru dapat diajukan pada hari terakhir "
+            f"jadwal ({permohonan.tanggal_selesai}) atau setelahnya."
+        )
+    if permohonan.penutupan_aktif is not None:
+        raise ValidationError(
+            "Permit ini sudah memiliki Formulir Penutupan yang sedang "
+            "menunggu persetujuan."
+        )
+    if data.get("ada_insiden") and not (data.get("uraian_insiden") or "").strip():
+        raise ValidationError(
+            "Uraian insiden wajib diisi bila ada insiden selama pekerjaan."
+        )
+    jawaban = data.get("jawaban_penutupan") or {}
+    for item in ItemChecklistPenutupan.objects.filter(aktif=True):
+        nilai, keterangan = jawaban.get(item.pk, ("", ""))
+        if item.wajib and nilai not in ("ya", "tidak"):
+            raise ValidationError(
+                f"Item checklist penutupan wajib dijawab: {item.teks_item}"
+            )
+        if item.wajib and nilai == "tidak" and not (keterangan or "").strip():
+            raise ValidationError(
+                "Keterangan wajib diisi bila jawaban "
+                f"\"Tidak\" pada item wajib: {item.teks_item}"
+            )
+
+    with transaction.atomic():
+        permohonan = PermohonanIzinKerja.objects.select_for_update().get(
+            pk=permohonan.pk
+        )
+        if permohonan.status != StatusPermohonan.DISETUJUI:
+            raise ValidationError(
+                "Permit tidak lagi berstatus APPROVED."
+            )
+        penutupan = PermohonanPenutupan.objects.create(
+            permohonan=permohonan,
+            diajukan_oleh_karyawan=permohonan.pemohon_karyawan,
+            nama_pengaju_snapshot=permohonan.nama_pemohon,
+            email_pengaju_snapshot=permohonan.email_pemohon,
+            tanggal_selesai_aktual=data["tanggal_selesai_aktual"],
+            jam_selesai_aktual=data["jam_selesai_aktual"],
+            ada_insiden=bool(data.get("ada_insiden")),
+            uraian_insiden=(data.get("uraian_insiden") or "").strip(),
+            catatan_penutupan=(data.get("catatan_penutupan") or "").strip(),
+            status_penutupan=StatusPenutupan.MENUNGGU_PEMBERI_KERJA,
+        )
+        for item in ItemChecklistPenutupan.objects.filter(aktif=True):
+            nilai, keterangan = jawaban.get(item.pk, ("", ""))
+            if nilai not in ("ya", "tidak"):
+                continue
+            PermohonanPenutupanChecklist.objects.create(
+                penutupan=penutupan,
+                item_penutupan=item,
+                teks_item_snapshot=item.teks_item,
+                wajib_snapshot=item.wajib,
+                jawaban=nilai,
+                keterangan=(keterangan or "").strip(),
+            )
+        _buat_baris_persetujuan_penutupan(penutupan)
+        permohonan.status = StatusPermohonan.MENUNGGU_PENUTUPAN_USER
+        permohonan.save(update_fields=["status"])
+        _catat_audit(
+            permohonan,
+            LogAudit.Kejadian.PENUTUPAN_DIAJUKAN,
+            pelaku=permohonan.email_pemohon,
+            detail={"nomor_izin": permohonan.nomor_izin},
+        )
+
+    # Email tahap pertama dikirim setelah transaksi tersimpan.
+    kirim_email_tahap_penutupan(
+        penutupan, TingkatPersetujuan.PEMBERI_KERJA, base_url
+    )
+    return penutupan
+
+
+def _buat_baris_persetujuan_penutupan(penutupan):
+    """Buat baris persetujuan penutupan (User → Area → HSE).
+
+    Pemberi Kerja: satu baris (email dari permit). Area: satu baris
+    per penyetuju aktif area itu. HSE: satu baris kelompok — pelaku
+    diisi saat keputusan dibuat. Tanpa tingkat Direktur.
+    """
+    permohonan = penutupan.permohonan
+    sekarang = timezone.now() + timedelta(days=MASA_BERLAKU_TOKEN_HARI)
+    PermohonanPersetujuanPenutupan.objects.create(
+        penutupan=penutupan,
+        tingkat=TingkatPersetujuan.PEMBERI_KERJA,
+        urutan_tingkat=1,
+        karyawan=permohonan.pemberi_kerja_karyawan,
+        nama_penyetuju_snapshot=permohonan.nama_pemberi_kerja,
+        email_penyetuju_snapshot=permohonan.email_pemberi_kerja,
+        dasar_kelayakan=DasarKelayakan.DITUNJUK,
+        token_kedaluwarsa_pada=sekarang,
+    )
+    for penyetuju in daftar_penyetuju_area(permohonan.area):
+        PermohonanPersetujuanPenutupan.objects.create(
+            penutupan=penutupan,
+            tingkat=TingkatPersetujuan.AREA,
+            urutan_tingkat=2,
+            karyawan=penyetuju,
+            nama_penyetuju_snapshot=penyetuju.nama_karyawan,
+            email_penyetuju_snapshot=penyetuju.email,
+            dasar_kelayakan=DasarKelayakan.PEMETAAN_AREA,
+            token_kedaluwarsa_pada=sekarang,
+        )
+    PermohonanPersetujuanPenutupan.objects.create(
+        penutupan=penutupan,
+        tingkat=TingkatPersetujuan.HSE,
+        urutan_tingkat=3,
+        dasar_kelayakan=DasarKelayakan.DEPARTEMEN_HSE,
+        token_kedaluwarsa_pada=sekarang,
+    )
+
+
+# ------------------------------------------------------------------ token penutupan
+def buat_tautan_penutupan(baris, email, base_url=""):
+    """Tautan persetujuan penutupan bertanda tangan untuk satu penerima.
+
+    Sama polanya dengan tautan pembuka, dengan garam berbeda sehingga
+    token pembuka tidak pernah berlaku untuk penutupan, dan sebaliknya.
+    """
+    muatan = {"baris": baris.pk, "email": _rapikan_email(email)}
+    token = signing.dumps(muatan, salt=GARAM_TOKEN_PENUTUPAN)
+    if baris.tingkat in (
+        TingkatPersetujuan.PEMBERI_KERJA,
+        TingkatPersetujuan.AREA,
+    ):
+        baris.token_hash = hashlib.sha256(token.encode()).hexdigest()
+        baris.token_kedaluwarsa_pada = timezone.now() + timedelta(
+            days=MASA_BERLAKU_TOKEN_HARI
+        )
+        baris.save(update_fields=["token_hash", "token_kedaluwarsa_pada"])
+    return (
+        f"{base_url.rstrip('/')}{reverse('persetujuan-penutupan')}"
+        f"?token={token}"
+    )
+
+
+def urai_tautan_penutupan(token):
+    """Uraikan token penutupan menjadi ``(baris, email)``."""
+    try:
+        muatan = signing.loads(token, salt=GARAM_TOKEN_PENUTUPAN)
+        baris = PermohonanPersetujuanPenutupan.objects.select_related(
+            "penutupan__permohonan"
+        ).get(pk=muatan["baris"])
+    except (signing.BadSignature, KeyError, TypeError, ValueError,
+            PermohonanPersetujuanPenutupan.DoesNotExist):
+        raise TokenTidakValid("Tautan penutupan tidak valid.")
+    email = _rapikan_email(muatan.get("email", ""))
+    if not email:
+        raise TokenTidakValid("Tautan penutupan tidak valid.")
+    if (
+        baris.token_kedaluwarsa_pada
+        and timezone.now() > baris.token_kedaluwarsa_pada
+    ):
+        raise TokenTidakValid("Tautan penutupan sudah kedaluwarsa.")
+    return baris, email
+
+
+# ------------------------------------------------------------------ email penutupan
+def kirim_email_tahap_penutupan(penutupan, tingkat, base_url=""):
+    """Kirim email tahap penutupan ke semua penerima tingkat itu."""
+    permohonan = penutupan.permohonan
+    penerima = penerima_tingkat(permohonan, tingkat)
+    baris_tingkat = PermohonanPersetujuanPenutupan.objects.filter(
+        penutupan=penutupan, tingkat=tingkat
+    )
+    terkirim = []
+    for karyawan, email, nama in penerima:
+        baris = baris_tingkat.filter(
+            email_penyetuju_snapshot=email
+        ).first() or baris_tingkat.first()
+        if baris is None:
+            continue
+        tautan = buat_tautan_penutupan(baris, email, base_url)
+        subjek = (
+            f"[PTW] Penutupan {permohonan.nomor_izin} — "
+            f"{baris.get_tingkat_display()}"
+        )
+        isi = (
+            f"Yth. {nama},\n\n"
+            f"Formulir Penutupan permit {permohonan.nomor_izin} "
+            f"({permohonan.nama_pemohon}, {permohonan.nama_area_snapshot}) "
+            f"menunggu persetujuan Anda sebagai "
+            f"{baris.get_tingkat_display()}.\n\n"
+            f"Pekerjaan selesai {penutupan.tanggal_selesai_aktual} "
+            f"{penutupan.jam_selesai_aktual or ''}.\n"
+        )
+        if penutupan.ada_insiden:
+            isi += (
+                "Catatan: ada insiden selama pekerjaan — lihat uraian "
+                "insiden pada formulir.\n\n"
+            )
+        isi += (
+            f"Buka tautan ini untuk menyetujui atau menolak penutupan:\n"
+            f"{tautan}\n\n"
+            "Tautan ini hanya berlaku untuk Anda dan hanya untuk tingkat "
+            "ini.\n— Sistem Manajemen Permit, ExpertPath Indonesia\n"
+        )
+        if _kirim_email(email, subjek, isi, base_url):
+            terkirim.append(email)
+    if terkirim and baris_tingkat.exists():
+        baris_tingkat.update(email_terkirim_pada=timezone.now())
+    return terkirim
+
+
+# ------------------------------------------------------------------ keputusan penutupan
+def _baris_penutupan_untuk_keputusan(penutupan, tingkat, karyawan, email):
+    """Baris persetujuan penutupan yang masih MENUNGGU untuk pelaku ini."""
+    email = _rapikan_email(email)
+    if tingkat in (TingkatPersetujuan.PEMBERI_KERJA, TingkatPersetujuan.AREA):
+        return PermohonanPersetujuanPenutupan.objects.filter(
+            penutupan=penutupan,
+            tingkat=tingkat,
+            keputusan=Keputusan.MENUNGGU,
+            email_penyetuju_snapshot=email,
+        ).first()
+    return PermohonanPersetujuanPenutupan.objects.filter(
+        penutupan=penutupan,
+        tingkat=tingkat,
+        keputusan=Keputusan.MENUNGGU,
+    ).first()
+
+
+def _tingkat_penutupan_dari_status(status_penutupan):
+    for tingkat, status_tingkat in STATUS_PENUTUPAN_TINGKAT.items():
+        if status_tingkat == status_penutupan:
+            return tingkat
+    raise ValidationError(
+        f"Status penutupan {status_penutupan} bukan status persetujuan."
+    )
+
+
+def lanjutkan_penutupan(penutupan, karyawan, email, base_url=""):
+    """Pindahkan penutupan ke tingkat berikut, atau tutup permit.
+
+    Menangani auto-skip (tingkat berikut orangnya sama), penahanan
+    bila tidak ada penyetuju, dan penutupan permit setelah HSE
+    menyetujui (status permit menjadi CLOSED).
+    """
+    permohonan = penutupan.permohonan
+    tingkat_saat_ini = _tingkat_penutupan_dari_status(
+        penutupan.status_penutupan
+    )
+    indeks = TINGKAT_PENUTUPAN.index(tingkat_saat_ini)
+    for tingkat_berikut in TINGKAT_PENUTUPAN[indeks + 1:]:
+        if _pelaku_berikutnya_sama(
+            permohonan, tingkat_berikut, karyawan, email
+        ):
+            for baris in PermohonanPersetujuanPenutupan.objects.filter(
+                penutupan=penutupan,
+                tingkat=tingkat_berikut,
+                keputusan=Keputusan.MENUNGGU,
+            ):
+                _catat_keputusan(
+                    baris,
+                    karyawan,
+                    email,
+                    Keputusan.TERLEWATI,
+                    pertahankan_email=True,
+                )
+                baris.terlewati_otomatis = True
+                baris.catatan = (
+                    f"auto-skip: {baris.nama_penyetuju_snapshot} sudah "
+                    "menyetujui tingkat sebelumnya"
+                )
+                baris.save(update_fields=["terlewati_otomatis", "catatan"])
+            _catat_audit(
+                permohonan,
+                LogAudit.Kejadian.TERLEWATI,
+                tingkat=tingkat_berikut,
+                pelaku=email,
+                detail={
+                    "alasan": "auto-skip penutupan: orang yang sama",
+                    "penutupan": penutupan.pk,
+                },
+            )
+            continue
+        penerima = penerima_tingkat(permohonan, tingkat_berikut)
+        if not penerima:
+            _catat_audit(
+                permohonan,
+                LogAudit.Kejadian.PENUTUPAN_DIAJUKAN,
+                tingkat=tingkat_berikut,
+                pelaku="sistem",
+                detail={
+                    "alasan": "tidak ada penyetuju penutupan — ditahan",
+                    "penutupan": penutupan.pk,
+                },
+            )
+            kirim_email_admin(
+                permohonan,
+                f"Tidak ada penyetuju penutupan untuk tingkat "
+                f"{tingkat_berikut} — penutupan {permohonan.nomor_izin} "
+                f"ditahan di {STATUS_PENUTUPAN_TINGKAT[tingkat_berikut]}.",
+            )
+            penutupan.status_penutupan = STATUS_PENUTUPAN_TINGKAT[
+                tingkat_berikut
+            ]
+            penutupan.save(update_fields=["status_penutupan"])
+            permohonan.status = {
+                TingkatPersetujuan.PEMBERI_KERJA: StatusPermohonan.MENUNGGU_PENUTUPAN_USER,
+                TingkatPersetujuan.AREA: StatusPermohonan.MENUNGGU_PENUTUPAN_AREA,
+                TingkatPersetujuan.HSE: StatusPermohonan.MENUNGGU_PENUTUPAN_HSE,
+            }[tingkat_berikut]
+            permohonan.save(update_fields=["status"])
+            return penutupan
+        penutupan.status_penutupan = STATUS_PENUTUPAN_TINGKAT[tingkat_berikut]
+        penutupan.save(update_fields=["status_penutupan"])
+        permohonan.status = {
+            TingkatPersetujuan.PEMBERI_KERJA: StatusPermohonan.MENUNGGU_PENUTUPAN_USER,
+            TingkatPersetujuan.AREA: StatusPermohonan.MENUNGGU_PENUTUPAN_AREA,
+            TingkatPersetujuan.HSE: StatusPermohonan.MENUNGGU_PENUTUPAN_HSE,
+        }[tingkat_berikut]
+        permohonan.save(update_fields=["status"])
+        kirim_email_tahap_penutupan(penutupan, tingkat_berikut, base_url)
+        return penutupan
+    # Tidak ada tingkat berikut — HSE menyetujui penutupan.
+    penutupan.status_penutupan = StatusPenutupan.DITUTUP
+    penutupan.selesai_pada = timezone.now()
+    penutupan.save(update_fields=["status_penutupan", "selesai_pada"])
+    permohonan.status = StatusPermohonan.DITUTUP
+    permohonan.selesai_pada = timezone.now()
+    permohonan.save(update_fields=["status", "selesai_pada"])
+    _catat_audit(
+        permohonan,
+        LogAudit.Kejadian.DITUTUP,
+        pelaku=email,
+        detail={
+            "nomor_izin": permohonan.nomor_izin,
+            "penutupan": penutupan.pk,
+        },
+    )
+    kirim_email_pemohon(
+        permohonan,
+        f"[PTW] Permit {permohonan.nomor_izin} ditutup",
+        f"Formulir Penutupan permit {permohonan.nomor_izin} sudah "
+        "disetujui HSE. Permit resmi ditutup.\n"
+        "— Sistem Manajemen Permit, ExpertPath Indonesia\n",
+    )
+    return penutupan
+
+
+def setujui_penutupan(penutupan, tingkat, karyawan, email, base_url=""):
+    """Setujui satu tingkat persetujuan penutupan.
+
+    Memeriksa berurutan: penutupan masih pada status yang diharapkan
+    tingkat itu, ada baris MENUNGGU untuk pelaku ini, dan pelaku
+    memang layak saat klik. Satu transaksi, seperti pembuka.
+    """
+    with transaction.atomic():
+        penutupan = PermohonanPenutupan.objects.select_for_update().get(
+            pk=penutupan.pk
+        )
+        permohonan = penutupan.permohonan
+        if penutupan.status_penutupan != STATUS_PENUTUPAN_TINGKAT.get(tingkat):
+            raise ValidationError(
+                "Penutupan tidak lagi berada pada tingkat ini "
+                "(sudah diputuskan atau sudah berpindah)."
+            )
+        baris = _baris_penutupan_untuk_keputusan(
+            penutupan, tingkat, karyawan, email
+        )
+        if baris is None:
+            raise ValidationError(
+                "Tidak ada persetujuan penutupan yang menunggu untuk Anda "
+                "pada tingkat ini."
+            )
+        boleh, pesan = _periksa_kelayakan(permohonan, tingkat, karyawan, email)
+        if not boleh:
+            raise ValidationError(pesan)
+        _catat_keputusan(baris, karyawan, email, Keputusan.DISETUJUI)
+        _catat_audit(
+            permohonan,
+            LogAudit.Kejadian.PENUTUPAN_DISETUJUI,
+            tingkat=tingkat,
+            pelaku=email,
+            detail={
+                "nama": baris.nama_penyetuju_snapshot,
+                "penutupan": penutupan.pk,
+            },
+        )
+        lanjutkan_penutupan(penutupan, karyawan, email, base_url)
+    return PermohonanPenutupan.objects.get(pk=penutupan.pk)
+
+
+def tolak_penutupan(penutupan, tingkat, karyawan, email, alasan, base_url=""):
+    """Tolak Formulir Penutupan di satu tingkat — alasan wajib.
+
+    Penolakan penutupan BUKAN penolakan permit: status permit kembali
+    ke APPROVED (terbuka, menunggu penutupan) dan pemohon dapat
+    mengajukan ulang Formulir Penutupan yang diperbaiki sebagai baris
+    baru (Rencana §4).
+    """
+    alasan = (alasan or "").strip()
+    if not alasan:
+        raise ValidationError("Alasan penolakan wajib diisi.")
+    with transaction.atomic():
+        penutupan = PermohonanPenutupan.objects.select_for_update().get(
+            pk=penutupan.pk
+        )
+        permohonan = penutupan.permohonan
+        if penutupan.status_penutupan != STATUS_PENUTUPAN_TINGKAT.get(tingkat):
+            raise ValidationError(
+                "Penutupan tidak lagi berada pada tingkat ini "
+                "(sudah diputuskan atau sudah berpindah)."
+            )
+        baris = _baris_penutupan_untuk_keputusan(
+            penutupan, tingkat, karyawan, email
+        )
+        if baris is None:
+            raise ValidationError(
+                "Tidak ada persetujuan penutupan yang menunggu untuk Anda "
+                "pada tingkat ini."
+            )
+        boleh, pesan = _periksa_kelayakan(permohonan, tingkat, karyawan, email)
+        if not boleh:
+            raise ValidationError(pesan)
+        _catat_keputusan(baris, karyawan, email, Keputusan.DITOLAK, alasan)
+        penutupan.status_penutupan = StatusPenutupan.DITOLAK
+        penutupan.alasan_penolakan = alasan
+        penutupan.save(
+            update_fields=["status_penutupan", "alasan_penolakan"]
+        )
+        permohonan.status = StatusPermohonan.DISETUJUI
+        permohonan.save(update_fields=["status"])
+        _catat_audit(
+            permohonan,
+            LogAudit.Kejadian.PENUTUPAN_DITOLAK,
+            tingkat=tingkat,
+            pelaku=email,
+            detail={
+                "nama": baris.nama_penyetuju_snapshot,
+                "alasan": alasan,
+                "penutupan": penutupan.pk,
+            },
+        )
+        kirim_email_pemohon(
+            permohonan,
+            f"[PTW] Penutupan {permohonan.nomor_izin} ditolak",
+            f"Formulir Penutupan permit {permohonan.nomor_izin} ditolak "
+            f"oleh {baris.nama_penyetuju_snapshot} "
+            f"({baris.get_tingkat_display()}).\n\nAlasan: {alasan}\n"
+            "Silakan perbaiki dan ajukan ulang Formulir Penutupan.\n"
+            "— Sistem Manajemen Permit, ExpertPath Indonesia\n",
+        )
+    return PermohonanPenutupan.objects.get(pk=penutupan.pk)
+
+
+def kirim_ulang_email_tahap_penutupan(penutupan, base_url=""):
+    """Kirim ulang email tahap penutupan yang sedang menunggu (Konsol)."""
+    tingkat = _tingkat_penutupan_dari_status(penutupan.status_penutupan)
+    terkirim = kirim_email_tahap_penutupan(penutupan, tingkat, base_url)
+    _catat_audit(
+        penutupan.permohonan,
+        LogAudit.Kejadian.EMAIL_DIKIRIM_ULANG,
+        tingkat=tingkat,
+        detail={"penerima": terkirim, "penutupan": penutupan.pk},
     )
     return terkirim

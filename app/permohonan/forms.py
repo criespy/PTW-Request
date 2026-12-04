@@ -15,6 +15,7 @@ from data_master.models import (
     Departemen,
     Gedung,
     ItemChecklist,
+    ItemChecklistPenutupan,
     JenisPekerjaan,
     Karyawan,
     Perusahaan,
@@ -244,3 +245,91 @@ def models_Q_jenis(jenis_terpilih):
     return Q(jenis_pekerjaan__isnull=True) | Q(
         jenis_pekerjaan__in=jenis_terpilih
     )
+
+
+class FormulirPenutupan(forms.Form):
+    """Formulir Penutupan — satu formulir tunggal untuk semua permit.
+
+    Daftar periksa dibaca dari master_item_checklist_penutupan saat
+    formulir dibuka (Rencana §5.5), bukan daftar tetap di kode.
+    Identitas permit terisi otomatis dari permit dan tidak dapat diubah.
+    """
+
+    tanggal_selesai_aktual = forms.DateField(
+        widget=forms.DateInput(attrs={"type": "date"}),
+        label="Tanggal Pekerjaan Selesai",
+    )
+    jam_selesai_aktual = forms.TimeField(
+        widget=forms.TimeInput(attrs={"type": "time"}),
+        label="Jam Pekerjaan Selesai",
+    )
+    ada_insiden = forms.BooleanField(
+        required=False,
+        label="Ada insiden, kecelakaan, atau kerusakan selama pekerjaan",
+    )
+    uraian_insiden = forms.CharField(
+        widget=forms.Textarea(attrs={"rows": 3}),
+        required=False,
+        label="Uraian Insiden",
+        help_text="Wajib diisi bila ada insiden.",
+    )
+    catatan_penutupan = forms.CharField(
+        widget=forms.Textarea(attrs={"rows": 3}),
+        required=False,
+        label="Catatan Hasil / Sisa Pekerjaan",
+    )
+    pernyataan = forms.BooleanField(
+        required=True,
+        label="Saya menyatakan isi Formulir Penutupan ini benar.",
+    )
+
+    def __init__(self, *args, permohonan=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.permohonan = permohonan
+
+    def _item_penutupan(self):
+        return ItemChecklistPenutupan.objects.filter(
+            aktif=True
+        ).order_by("urutan", "kode_item")
+
+    def clean(self):
+        data = super().clean()
+        # --- jawaban checklist penutupan (penutupan_<pk> = ya/tidak,
+        #     keterangan_tutup_<pk> = teks).
+        jawaban = {}
+        for item in self._item_penutupan():
+            nilai = (self.data.get(f"penutupan_{item.pk}") or "").strip()
+            keterangan = (
+                self.data.get(f"keterangan_tutup_{item.pk}") or ""
+            ).strip()
+            if item.wajib and nilai not in ("ya", "tidak"):
+                self.add_error(
+                    None,
+                    f"Item checklist penutupan wajib dijawab: "
+                    f"{item.teks_item}",
+                )
+            elif item.wajib and nilai == "tidak" and not keterangan:
+                self.add_error(
+                    None,
+                    "Keterangan wajib diisi bila jawaban \"Tidak\" pada "
+                    f"item wajib: {item.teks_item}",
+                )
+            elif nilai in ("ya", "tidak"):
+                jawaban[item.pk] = (nilai, keterangan)
+        data["jawaban_penutupan"] = jawaban
+        # --- insiden wajib diuraikan.
+        if data.get("ada_insiden") and not (data.get("uraian_insiden") or "").strip():
+            self.add_error(
+                "uraian_insiden",
+                "Uraian insiden wajib diisi bila ada insiden.",
+            )
+        # --- tanggal selesai aktual tidak boleh di masa depan.
+        if data.get("tanggal_selesai_aktual"):
+            from django.utils import timezone
+
+            if data["tanggal_selesai_aktual"] > timezone.localdate():
+                self.add_error(
+                    "tanggal_selesai_aktual",
+                    "Tanggal selesai aktual tidak boleh di masa depan.",
+                )
+        return data

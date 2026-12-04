@@ -25,8 +25,67 @@ email satu klik yang sama, di database baru yang bersih (fresh).
   `EXPERTPATH_HSE` ditinggalkan apa adanya — tidak disentuh, tidak dibaca,
   tidak dimigrasi.
 
-Yang **belum** ada di Slice 1–2 (Slice 3): dasbor Administrator (HSE)
-lengkap, Formulir Penutupan, dan PDF.
+Yang **belum** ada di Slice 1–3: (tidak ada — MVP selesai; LDAP
+masih tahap berikutnya, v1.1).
+
+## Slice 3 — yang baru di repo ini
+
+- **Dasbor Administrator (HSE) dengan data live** (`/konsol/`):
+  tiga kartu — Total Permit Diterbitkan, Permit Terbuka
+  (semua status `PENDING_*` + `APPROVED` yang belum ditutup),
+  Permit Tertutup (`CLOSED` + `REJECTED`) — selalu konsisten
+  (terbuka + tertutup = diterbitkan), dihitung langsung dari
+  `permohonan_izin_kerja` setiap kali halaman dibuka. Daftar Permit
+  lengkap dengan Nomor, Kategori, Tanggal Pengajuan, Pemohon, dan
+  Status, plus saringan status, kategori, gedung, rentang tanggal
+  pengajuan, hanya yang memerlukan Direktur, hanya yang terlambat
+  ditutup, dan pencarian nomor / pemohon / perusahaan. Saringan hanya
+  memengaruhi daftar, bukan kartu ringkasan. Permit `APPROVED` yang
+  sudah lewat Sampai Tanggal tanpa penutupan membawa lencana
+  "Terlambat ditutup".
+- **Formulir Penutupan** (`/izin/<nomor>/penutupan/`, tanpa login):
+  satu formulir tunggal untuk semua permit, dibuka dari detail
+  permit. Hanya untuk permit `APPROVED` dan hanya sejak hari
+  terakhir jadwal. Isinya tanggal/jam selesai aktual, insiden
+  (uraian wajib bila ada), catatan, dan satu daftar periksa
+  penutupan dari `master_item_checklist_penutupan` — satu
+  Ya/Tidak + Keterangan per item; semua item wajib harus dijawab,
+  jawaban "Tidak" pada item wajib wajib disertai Keterangan.
+  Jawaban tersimpan sebagai snapshot di
+  `permohonan_penutupan_checklist`. Data awal kini 5 item
+  (TUTUP-01 s.d. TUTUP-05, Rencana §5.5).
+- **Persetujuan penutupan** (`permohonan/alur_kerja.py`):
+  User (Pemberi Kerja) → Area → HSE, tanpa Direktur. Status baru
+  `PENDING_CLOSING_USER_APPROVAL` / `PENDING_CLOSING_AREA_APPROVAL` /
+  `PENDING_CLOSING_HSE_APPROVAL`; permit menjadi `CLOSED` hanya
+  setelah HSE menyetujui penutupan. Pola yang sama dengan pembuka:
+  tautan bertanda tangan per penerima (`/penutupan-persetujuan/`,
+  garam berbeda sehingga token pembuka tidak berlaku untuk
+  penutupan), GET konfirmasi / POST memutuskan, klik kedua tidak
+  valid, kelayakan diperiksa ulang saat klik, auto-skip bila
+  orangnya sama, klik pertama menang di Area dan HSE. Penolakan
+  penutupan butuh alasan wajib — permit kembali ke `APPROVED`
+  (bukan `REJECTED`) dan pemohon dapat mengajukan ulang sebagai
+  baris penutupan baru (riwayat utuh; `permohonan_penutupan`
+  kini FK, bukan OneToOne — migrasi `0002`). Keputusan penutupan
+  tercatat di tabel terpisah `permohonan_persetujuan_penutupan`.
+  Email tahap penutupan memakai jalur email yang sama dengan
+  pembuka (termasuk SMTP dari Pengaturan Email bila dikonfigurasi).
+- **PDF permit** (WeasyPrint): unduh dari detail permit di Konsol
+  (`/konsol/izin/<id>/pdf/`, login wajib, hak sama dengan detail).
+  Berisi nomor, kategori, pemohon, Pemberi Kerja, gedung/area,
+  masa berlaku, pekerja, pekerjaan + uraian, APD, checklist,
+  lini masa persetujuan dengan nama penyetuju sebenarnya,
+  penanda/alasan Direktur, dan — bila ada — Formulir Penutupan
+  beserta jawaban checklist dan lini masa persetujuan penutupannya.
+  WeasyPrint ditambahkan ke `requirements.txt`; pustaka sistemnya
+  (Pango, Cairo, HarfBuzz, GDK-Pixbuf, font DejaVu) dipasang di
+  `Dockerfile`.
+- **Pengujian**: 110 uji (83 dari Slice 1–2 + 27 baru) — validasi
+  penutupan, rantai penutupan, auto-skip, klik pertama menang,
+  perlindungan satu klik, penolakan penutupan dan pengajuan ulang,
+  hitungan dasbor dan saringan, PDF, dan tampilan penutupan.
+  Lolos di SQLite dan PostgreSQL 16.
 
 ## Slice 2 — yang baru di repo ini
 
@@ -144,7 +203,7 @@ Urutan ini mengikuti Desain Database Bagian 8:
 python manage.py siapkan_admin_pertama --nama Aries --email aries@expertpath.id --username aries
 python manage.py createsuperuser --username aries --email aries@expertpath.id
 
-# 2. Muat data awal: 5 Kategori Pekerjaan, 2 item Checklist Penutupan,
+# 2. Muat data awal: 5 Kategori Pekerjaan, 5 item Checklist Penutupan,
 #    dan kunci pengaturan_sistem (termasuk ldap_* yang nonaktif).
 python manage.py muat_data_awal
 

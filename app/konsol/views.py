@@ -26,18 +26,26 @@ from permohonan.pengaturan_email import (
 
 from data_master.models import (
     Area,
+    Gedung,
     ItemChecklistPenutupan,
     Karyawan,
     PenyetujuArea,
 )
-from permohonan.alur_kerja import kirim_ulang_email_tahap
+from permohonan.alur_kerja import (
+    kirim_ulang_email_tahap,
+    kirim_ulang_email_tahap_penutupan,
+)
 from permohonan.models import (
     LogAudit,
     PengaturanSistem,
     Pengguna,
     PermohonanIzinKerja,
+    PermohonanPenutupan,
+    STATUS_TERBUKA,
+    STATUS_TERTUTUP,
     StatusPermohonan,
 )
+from permohonan.pdf import render_pdf_izin
 from .forms import (
     DAFTAR_MASTER,
     FORMULIR_MASTER,
@@ -113,19 +121,23 @@ def keluar(request):
 
 # ------------------------------------------------------------------ beranda
 class BerandaView(KonsolMixin, TemplateView):
+    """Dasbor Administrator (HSE) — data LIVE dari permohonan_izin_kerja.
+
+    Kartu ringkasan dihitung langsung setiap kali halaman dibuka
+    (Rencana §5.3): terbuka + tertutup = diterbitkan. Saringan hanya
+    memengaruhi daftar di bawah, bukan kartu ringkasan.
+    """
+
     template_name = "konsol/beranda.html"
+    paginate_by = 25
 
     def get_context_data(self, **kwargs):
         konteks = super().get_context_data(**kwargs)
-        total = PermohonanIzinKerja.objects.count()
-        terbuka = PermohonanIzinKerja.objects.filter(
-            status__startswith="PENDING"
-        ).count() + PermohonanIzinKerja.objects.filter(
-            status="APPROVED"
-        ).count()
-        tertutup = PermohonanIzinKerja.objects.filter(
-            status__in=["CLOSED", "REJECTED"]
-        ).count()
+        semua = PermohonanIzinKerja.objects.all()
+        total = semua.count()
+        terbuka = semua.filter(status__in=STATUS_TERBUKA).count()
+        tertutup = semua.filter(status__in=STATUS_TERTUTUP).count()
+        daftar = self._saring(semua)
         konteks.update(
             {
                 "total_izin": total,
@@ -138,12 +150,68 @@ class BerandaView(KonsolMixin, TemplateView):
                     aktif=True
                 ).count(),
                 "peringatan": self._peringatan(),
-                "izin_terbaru": PermohonanIzinKerja.objects.order_by(
-                    "-diajukan_pada"
-                )[:10],
+                "daftar_izin": daftar,
+                "jumlah_saring": daftar.count(),
+                "daftar_status": StatusPermohonan.choices,
+                "daftar_gedung": Gedung.objects.filter(
+                    aktif=True
+                ).order_by("nama_gedung"),
+                "saring": self._nilai_saring(),
             }
         )
         return konteks
+
+    def _nilai_saring(self):
+        """Nilai saringan saat ini (untuk mengisi ulang formulir)."""
+        get = self.request.GET
+        return {
+            "status": get.get("status", ""),
+            "kategori": get.get("kategori", ""),
+            "gedung": get.get("gedung", ""),
+            "dari": get.get("dari", ""),
+            "sampai": get.get("sampai", ""),
+            "direktur": get.get("direktur", ""),
+            "terlambat": get.get("terlambat", ""),
+            "q": get.get("q", ""),
+        }
+
+    def _saring(self, queryset):
+        """Saring daftar permit: status, kategori, gedung, tanggal,
+        hanya Direktur, hanya terlambat ditutup, pencarian teks."""
+        from django.db.models import Q
+        from django.utils import timezone
+
+        get = self.request.GET
+        qs = queryset.select_related("gedung", "area").prefetch_related(
+            "daftar_penutupan"
+        ).order_by(
+            "-diajukan_pada"
+        )
+        if get.get("status"):
+            qs = qs.filter(status=get["status"])
+        if get.get("kategori"):
+            qs = qs.filter(kategori_pemohon=get["kategori"])
+        if get.get("gedung"):
+            qs = qs.filter(gedung_id=get["gedung"])
+        if get.get("dari"):
+            qs = qs.filter(diajukan_pada__date__gte=get["dari"])
+        if get.get("sampai"):
+            qs = qs.filter(diajukan_pada__date__lte=get["sampai"])
+        if get.get("direktur") == "1":
+            qs = qs.filter(memerlukan_direktur=True)
+        if get.get("terlambat") == "1":
+            qs = qs.filter(
+                status=StatusPermohonan.DISETUJUI,
+                tanggal_selesai__lt=timezone.localdate(),
+            )
+        if get.get("q"):
+            cari = get["q"].strip()
+            qs = qs.filter(
+                Q(nomor_izin__icontains=cari)
+                | Q(nama_pemohon__icontains=cari)
+                | Q(nama_perusahaan_snapshot__icontains=cari)
+            )
+        return qs
 
     def _peringatan(self):
         """Peringatan konfigurasi (Desain Database Bagian 8)."""
@@ -466,11 +534,59 @@ class DetailIzin(KonsolMixin, TemplateView):
                 "daftar_checklist",
                 "daftar_persetujuan",
                 "daftar_log_audit",
+                "daftar_penutupan__daftar_checklist",
+                "daftar_penutupan__daftar_persetujuan",
             ),
             pk=kwargs["pk"],
         )
         konteks["izin"] = izin
+        konteks["penutupan_aktif"] = izin.penutupan_aktif
         return konteks
+
+
+class UnduhPdfIzin(KonsolMixin, View):
+    """Unduh PDF permit — login wajib, hak sama dengan detail."""
+
+    def get(self, request, pk):
+        from django.http import HttpResponse
+
+        izin = get_object_or_404(PermohonanIzinKerja, pk=pk)
+        try:
+            pdf = render_pdf_izin(izin)
+        except RuntimeError as exc:
+            return HttpResponse(str(exc), status=503)
+        nama_berkas = (
+            izin.nomor_izin.replace("/", "-") + ".pdf"
+        )
+        tanggapan = HttpResponse(pdf, content_type="application/pdf")
+        tanggapan["Content-Disposition"] = (
+            f'attachment; filename="{nama_berkas}"'
+        )
+        return tanggapan
+
+
+class KirimUlangEmailPenutupan(KonsolMixin, View):
+    """Kirim ulang email tahap penutupan yang sedang menunggu (POST)."""
+
+    def post(self, request, pk):
+        penutupan = get_object_or_404(PermohonanPenutupan, pk=pk)
+        base_url = request.build_absolute_uri("/").rstrip("/")
+        terkirim = kirim_ulang_email_tahap_penutupan(penutupan, base_url)
+        if terkirim:
+            messages.success(
+                request,
+                f"Email penutupan dikirim ulang ke "
+                f"{', '.join(terkirim)}.",
+            )
+        else:
+            messages.error(
+                request,
+                "Tidak ada email penutupan yang terkirim — periksa data "
+                "master penyetuju tingkat ini.",
+            )
+        return redirect(
+            "detail-izin", pk=penutupan.permohonan_id
+        )
 
 
 class KirimUlangEmail(KonsolMixin, View):

@@ -19,7 +19,14 @@
   {% if izin.status == "REJECTED" %}
   <tr><th>Alasan Penolakan</th><td>{{ izin.alasan_penolakan }}</td></tr>
   {% endif %}
+  {% if izin.terlambat_ditutup %}
+  <tr><th>Penutupan</th><td><span class="lencana">Terlambat ditutup</span> — Formulir Penutupan belum diajukan setelah Sampai Tanggal.</td></tr>
+  {% endif %}
 </table>
+
+{% if izin.status == "APPROVED" and not izin.penutupan_aktif %}
+<p><a href="{% url 'ajukan-penutupan' nomor=izin.nomor_izin %}">Ajukan Formulir Penutupan</a></p>
+{% endif %}
 
 <h2>Pekerja</h2>
 <ul>{% for p in izin.daftar_pekerja.all %}<li>{{ p.nama_pekerja }}</li>{% empty %}<li>—</li>{% endfor %}</ul>
@@ -48,4 +55,38 @@
 
 <h2>Jejak Audit</h2>
 <ul>{% for l in izin.daftar_log_audit.all %}<li>{{ l.terjadi_pada|date:"d M Y H:i" }} — {{ l.get_kejadian_display }}{% if l.pelaku %} ({{ l.pelaku }}){% endif %}</li>{% empty %}<li>—</li>{% endfor %}</ul>
+
+{% for penutupan in izin.daftar_penutupan.all %}
+<h2>Formulir Penutupan — {{ penutupan.get_status_penutupan_display }}</h2>
+<table>
+  <tr><th>Diajukan Oleh</th><td>{{ penutupan.nama_pengaju_snapshot }} ({{ penutupan.email_pengaju_snapshot }}) pada {{ penutupan.diajukan_pada|date:"d M Y H:i" }}</td></tr>
+  <tr><th>Pekerjaan Selesai</th><td>{{ penutupan.tanggal_selesai_aktual }} {{ penutupan.jam_selesai_aktual|default:"" }}</td></tr>
+  <tr><th>Insiden</th><td>{% if penutupan.ada_insiden %}Ada — {{ penutupan.uraian_insiden }}{% else %}Tidak ada{% endif %}</td></tr>
+  {% if penutupan.catatan_penutupan %}<tr><th>Catatan</th><td>{{ penutupan.catatan_penutupan }}</td></tr>{% endif %}
+  {% if penutupan.alasan_penolakan %}<tr><th>Alasan Penolakan</th><td>{{ penutupan.alasan_penolakan }}</td></tr>{% endif %}
+</table>
+<table>
+  <thead><tr><th>Item Checklist Penutupan</th><th>Jawaban</th><th>Keterangan</th></tr></thead>
+  <tbody>
+    {% for c in penutupan.daftar_checklist.all %}
+    <tr><td>{{ c.teks_item_snapshot }}</td><td>{{ c.get_jawaban_display }}</td><td>{{ c.keterangan|default:"—" }}</td></tr>
+    {% empty %}<tr><td colspan="3">—</td></tr>{% endfor %}
+  </tbody>
+</table>
+<h3>Lini Masa Persetujuan Penutupan</h3>
+<table>
+  <thead><tr><th>Tingkat</th><th>Penyetuju</th><th>Keputusan</th><th>Waktu</th><th>Catatan</th></tr></thead>
+  <tbody>
+    {% for b in penutupan.daftar_persetujuan.all %}
+    <tr>
+      <td>{{ b.get_tingkat_display }}</td>
+      <td>{{ b.nama_penyetuju_snapshot|default:"—" }}{% if b.email_penyetuju_snapshot %} ({{ b.email_penyetuju_snapshot }}){% endif %}</td>
+      <td>{{ b.get_keputusan_display }}</td>
+      <td>{% if b.diputuskan_pada %}{{ b.diputuskan_pada|date:"d M Y H:i" }}{% else %}—{% endif %}</td>
+      <td>{{ b.catatan }}{% if b.alasan %} Alasan: {{ b.alasan }}{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endfor %}
 {% endblock %}

@@ -1,0 +1,48 @@
+{% extends "permohonan/dasar.html" %}
+{% block judul %}Formulir Penutupan {{ izin.nomor_izin }}{% endblock %}
+{% block isi %}
+<h1>Formulir Penutupan</h1>
+<p>Permit <strong>{{ izin.nomor_izin }}</strong> — {{ izin.nama_pemohon }}, {{ izin.nama_gedung_snapshot }} — {{ izin.nama_area_snapshot }}, {{ izin.tanggal_mulai }} s.d. {{ izin.tanggal_selesai }}.</p>
+<p>Formulir ini satu formulir tunggal untuk semua permit. Setelah diajukan, penutupan disetujui berurutan oleh Pemberi Kerja, Manajer Area, lalu HSE — permit menjadi CLOSED hanya setelah HSE menyetujui.</p>
+
+{% if izin.status != "APPROVED" %}
+  <div class="peringatan"><p>Permit ini belum dapat ditutup — status saat ini: {{ izin.get_status_display }}. Hanya permit APPROVED yang dapat ditutup.</p></div>
+{% elif izin.penutupan_aktif %}
+  <div class="peringatan"><p>Permit ini sudah memiliki Formulir Penutupan yang sedang menunggu persetujuan ({{ izin.penutupan_aktif.get_status_penutupan_display }}).</p></div>
+{% endif %}
+
+{% if form.non_field_errors %}
+  <div class="peringatan"><ul>{% for e in form.non_field_errors %}<li class="galat">{{ e }}</li>{% endfor %}</ul></div>
+{% endif %}
+
+<form method="post" action="{% url 'ajukan-penutupan' nomor=izin.nomor_izin %}">
+  {% csrf_token %}
+
+  <h2>Penyelesaian Pekerjaan</h2>
+  <p>{{ form.tanggal_selesai_aktual.label_tag }} {{ form.tanggal_selesai_aktual }} {{ form.tanggal_selesai_aktual.errors }}</p>
+  <p>{{ form.jam_selesai_aktual.label_tag }} {{ form.jam_selesai_aktual }} {{ form.jam_selesai_aktual.errors }}</p>
+  <p>{{ form.ada_insiden }} {{ form.ada_insiden.label_tag }} {{ form.ada_insiden.errors }}</p>
+  <p>{{ form.uraian_insiden.label_tag }} {{ form.uraian_insiden }} {{ form.uraian_insiden.errors }}</p>
+  <p>{{ form.catatan_penutupan.label_tag }} {{ form.catatan_penutupan }} {{ form.catatan_penutupan.errors }}</p>
+
+  <h2>Daftar Periksa Penutupan</h2>
+  <p>Jawab setiap item (Ya / Tidak + keterangan). Item wajib harus dijawab; jawaban "Tidak" pada item wajib wajib disertai keterangan.</p>
+  {% for item in daftar_penutupan %}
+    <p>
+      <strong>{{ item.teks_item }}</strong>
+      {% if item.wajib %} <span class="lencana">Wajib</span>{% endif %}<br>
+      <label><input type="radio" name="penutupan_{{ item.pk }}" value="ya"> Ya</label>
+      <label><input type="radio" name="penutupan_{{ item.pk }}" value="tidak"> Tidak</label>
+      <input type="text" name="keterangan_tutup_{{ item.pk }}" placeholder="Keterangan">
+    </p>
+  {% empty %}
+    <p>Belum ada item checklist penutupan aktif — hubungi Administrator (HSE).</p>
+  {% endfor %}
+
+  <h2>Pernyataan Pemohon</h2>
+  <p>{{ form.pernyataan }} {{ form.pernyataan.label_tag }} {{ form.pernyataan.errors }}</p>
+
+  <p><button type="submit" class="tombol">Ajukan Formulir Penutupan</button></p>
+</form>
+<p><a href="{% url 'detail-izin' nomor=izin.nomor_izin %}">Kembali ke detail permit</a></p>
+{% endblock %}

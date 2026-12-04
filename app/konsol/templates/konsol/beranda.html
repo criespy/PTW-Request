@@ -22,22 +22,63 @@
   <div class="kartu"><strong>{{ jumlah_penyetuju_area }}</strong><span>Penyetuju Area Aktif</span></div>
 </div>
 
-<h2>Permit Terbaru</h2>
-{% if izin_terbaru %}
+<h2>Daftar Permit</h2>
+<form method="get" action="{% url 'beranda' %}">
+  <p>
+    <label>Status
+      <select name="status">
+        <option value="">Semua</option>
+        {% for nilai, label in daftar_status %}
+        <option value="{{ nilai }}" {% if saring.status == nilai %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Kategori
+      <select name="kategori">
+        <option value="">Semua</option>
+        <option value="INTERNAL" {% if saring.kategori == "INTERNAL" %}selected{% endif %}>Internal</option>
+        <option value="EXTERNAL" {% if saring.kategori == "EXTERNAL" %}selected{% endif %}>Eksternal</option>
+      </select>
+    </label>
+    <label>Gedung
+      <select name="gedung">
+        <option value="">Semua</option>
+        {% for g in daftar_gedung %}
+        <option value="{{ g.pk }}" {% if saring.gedung|stringformat:"s" == g.pk|stringformat:"s" %}selected{% endif %}>{{ g.nama_gedung }}</option>
+        {% endfor %}
+      </select>
+    </label>
+  </p>
+  <p>
+    <label>Dari <input type="date" name="dari" value="{{ saring.dari }}"></label>
+    <label>Sampai <input type="date" name="sampai" value="{{ saring.sampai }}"></label>
+    <label><input type="checkbox" name="direktur" value="1" {% if saring.direktur == "1" %}checked{% endif %}> Hanya yang memerlukan Direktur</label>
+    <label><input type="checkbox" name="terlambat" value="1" {% if saring.terlambat == "1" %}checked{% endif %}> Hanya yang terlambat ditutup</label>
+  </p>
+  <p>
+    <label>Cari <input type="search" name="q" value="{{ saring.q }}" placeholder="Nomor, pemohon, atau perusahaan"></label>
+    <button type="submit" class="tombol">Saring</button>
+    <a href="{% url 'beranda' %}">Reset</a>
+  </p>
+</form>
+<p>{{ jumlah_saring }} permit ditampilkan (kartu di atas tetap total keseluruhan sistem).</p>
+
+{% if daftar_izin %}
   <table>
-    <thead><tr><th>Nomor Izin</th><th>Pemohon</th><th>Status</th><th>Diajukan Pada</th></tr></thead>
+    <thead><tr><th>Nomor Permit</th><th>Kategori</th><th>Tanggal Pengajuan</th><th>Pemohon</th><th>Status</th></tr></thead>
     <tbody>
-      {% for izin in izin_terbaru %}
+      {% for izin in daftar_izin %}
         <tr>
-          <td><a href="{% url 'detail-izin' pk=izin.pk %}">{{ izin.nomor_izin }}</a></td>
-          <td>{{ izin.nama_pemohon }}</td>
-          <td><span class="lencana">{{ izin.get_status_display }}</span></td>
+          <td><a href="{% url 'detail-izin' pk=izin.pk %}">{{ izin.nomor_izin }}</a>{% if izin.memerlukan_direktur %} <span class="lencana">Direktur</span>{% endif %}</td>
+          <td>{{ izin.get_kategori_pemohon_display }}{% if izin.nama_perusahaan_snapshot %} — {{ izin.nama_perusahaan_snapshot }}{% endif %}</td>
           <td>{{ izin.diajukan_pada|date:"d M Y H:i" }}</td>
+          <td>{{ izin.nama_pemohon }} ({{ izin.email_pemohon }})</td>
+          <td><span class="lencana">{{ izin.get_status_display }}</span>{% if izin.terlambat_ditutup %} <span class="lencana">Terlambat ditutup</span>{% endif %}</td>
         </tr>
       {% endfor %}
     </tbody>
   </table>
 {% else %}
-  <p>Belum ada permit. <a href="{% url 'ajukan' %}">Ajukan permit pertama</a> lewat formulir publik.</p>
+  <p>Belum ada permit yang cocok. <a href="{% url 'ajukan' %}">Ajukan permit pertama</a> lewat formulir publik.</p>
 {% endif %}
 {% endblock %}

@@ -4,8 +4,8 @@ Muat data awal ke database baru yang masih kosong.
 Idempotent — aman dijalankan berulang. Mengisi:
 - 5 Kategori Pekerjaan awal (Hot Work, Confined Space, Lifting Permit,
   Maintenance, Fall Protection).
-- 2 item Checklist Penutupan awal ("Apakah area sudah bersih?" dan
-  "Apakah peralatan sudah dirapikan?").
+- 5 item Checklist Penutupan awal (Rencana §5.5: "Apakah area sudah
+  bersih?", "Apakah peralatan sudah dirapikan?", ditambah 3 turunan).
 - Kunci pengaturan_sistem (termasuk ldap_* yang nonaktif secara bawaan).
 """
 
@@ -25,6 +25,14 @@ KATEGORI_AWAL = [
 ITEM_PENUTUPAN_AWAL = [
     ("TUTUP-01", "Apakah area sudah bersih?", True, 1),
     ("TUTUP-02", "Apakah peralatan sudah dirapikan?", True, 2),
+    (
+        "TUTUP-03",
+        "Apakah peralatan dan material sudah dikeluarkan dari area?",
+        True,
+        3,
+    ),
+    ("TUTUP-04", "Apakah seluruh pekerja sudah keluar dari area?", True, 4),
+    ("TUTUP-05", "Apakah area ditinggalkan dalam keadaan aman?", True, 5),
 ]
 
 PENGATURAN_AWAL = [

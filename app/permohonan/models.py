@@ -64,6 +64,26 @@ class StatusPermohonan(models.TextChoices):
     DIBATALKAN = "CANCELLED", "Dibatalkan"
 
 
+# Himpunan status dasbor (Rencana §5.3): terbuka + tertutup = diterbitkan.
+# APPROVED saja bukan tertutup — permit yang disetujui tetap terbuka
+# sampai Formulir Penutupannya disetujui HSE (CLOSED).
+STATUS_TERBUKA = frozenset(
+    {
+        StatusPermohonan.MENUNGGU_PEMBERI_KERJA,
+        StatusPermohonan.MENUNGGU_AREA,
+        StatusPermohonan.MENUNGGU_HSE,
+        StatusPermohonan.MENUNGGU_DIREKTUR,
+        StatusPermohonan.DISETUJUI,
+        StatusPermohonan.MENUNGGU_PENUTUPAN_USER,
+        StatusPermohonan.MENUNGGU_PENUTUPAN_AREA,
+        StatusPermohonan.MENUNGGU_PENUTUPAN_HSE,
+    }
+)
+STATUS_TERTUTUP = frozenset(
+    {StatusPermohonan.DITUTUP, StatusPermohonan.DITOLAK}
+)
+
+
 class StatusPenutupan(models.TextChoices):
     """Status Formulir Penutupan — nilai Inggris (Rencana §6.1)."""
 
@@ -277,6 +297,38 @@ class PermohonanIzinKerja(models.Model):
 
     def __str__(self):
         return f"{self.nomor_izin} — {self.nama_pemohon}"
+
+    @property
+    def penutupan_terakhir(self):
+        """Formulir Penutupan terakhir yang diajukan untuk izin ini."""
+        return self.daftar_penutupan.order_by("-diajukan_pada").first()
+
+    @property
+    def penutupan_aktif(self):
+        """Penutupan yang sedang menunggu persetujuan (bila ada)."""
+        penutupan = self.penutupan_terakhir
+        if penutupan and penutupan.status_penutupan in (
+            StatusPenutupan.MENUNGGU_PEMBERI_KERJA,
+            StatusPenutupan.MENUNGGU_AREA,
+            StatusPenutupan.MENUNGGU_HSE,
+        ):
+            return penutupan
+        return None
+
+    @property
+    def terlambat_ditutup(self):
+        """APPROVED yang sudah lewat Sampai Tanggal tanpa penutupan.
+
+        Dipakai dasbor sebagai lencana peringatan (Rencana §5.3):
+        permit tetap terbuka sampai penutupannya disetujui HSE.
+        """
+        from django.utils import timezone
+
+        return (
+            self.status == StatusPermohonan.DISETUJUI
+            and self.tanggal_selesai < timezone.localdate()
+            and self.penutupan_aktif is None
+        )
 
     def save(self, *args, **kwargs):
         self.email_pemohon = _rapikan_email(self.email_pemohon)
@@ -543,12 +595,18 @@ class PermohonanPersetujuan(models.Model):
 
 
 class PermohonanPenutupan(models.Model):
-    """permohonan_penutupan — satu Formulir Penutupan per izin."""
+    """permohonan_penutupan — satu Formulir Penutupan per izin.
 
-    permohonan = models.OneToOneField(
+    FK (bukan OneToOne): penutupan yang ditolak dapat diajukan ulang
+    dan pengajuan ulang tercatat sebagai baris penutupan baru agar
+    riwayatnya utuh (Rencana §5.5). ``penutupan_aktif`` di
+    PermohonanIzinKerja menunjuk penutupan yang sedang berjalan.
+    """
+
+    permohonan = models.ForeignKey(
         PermohonanIzinKerja,
         on_delete=models.CASCADE,
-        related_name="penutupan",
+        related_name="daftar_penutupan",
         verbose_name="Permohonan",
     )
     diajukan_oleh_karyawan = models.ForeignKey(
