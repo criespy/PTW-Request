@@ -1,0 +1,35 @@
+{% extends "konsol/base.html" %}
+{% block judul %}Pengaturan Email{% endblock %}
+{% block isi %}
+<h1>Pengaturan Email</h1>
+<p>Hanya superuser. Parameter ini dipakai semua email PTW (persetujuan,
+penolakan, peringatan admin) tanpa redeploy atau ubah .env.</p>
+{% if smtp_aktif %}
+  <p>SMTP aktif — host <code>{{ host_saat_ini }}</code>.</p>
+{% else %}
+  <p>SMTP belum dikonfigurasi — email memakai backend bawaan (konsol di pengembangan).</p>
+{% endif %}
+{% if sandi_terisi %}
+  <p>Kata sandi SMTP tersimpan (tidak ditampilkan). Kosongkan field kata sandi bila tidak ingin mengubahnya.</p>
+{% else %}
+  <p>Belum ada kata sandi SMTP tersimpan.</p>
+{% endif %}
+
+<h2>Server SMTP</h2>
+<form method="post">
+  {% csrf_token %}
+  {{ form.as_p }}
+  <p><button type="submit" class="tombol">Simpan Pengaturan Email</button></p>
+</form>
+
+<h2>Uji Kirim Email</h2>
+<p>Kirim satu email uji memakai parameter di atas (yang sudah disimpan). Sekali klik, sekali kirim — dibatasi sekali per 30 detik.</p>
+<form method="post" action="{% url 'pengaturan-email-uji' %}">
+  {% csrf_token %}
+  <p>
+    <label for="id_penerima">Alamat email penerima:</label>
+    <input type="email" name="penerima" id="id_penerima" required size="40" placeholder="nama@expertpath.id">
+  </p>
+  <p><button type="submit" class="tombol">Kirim Email Uji</button></p>
+</form>
+{% endblock %}

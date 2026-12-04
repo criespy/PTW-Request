@@ -14,7 +14,7 @@ from datetime import date, time, timedelta
 from django.conf import settings
 from django.core import signing
 from django.core.exceptions import ValidationError
-from django.core.mail import send_mail
+from django.core.mail import EmailMessage, send_mail
 from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
@@ -44,6 +44,7 @@ from permohonan.models import (
     TingkatPersetujuan,
     UrutanNomorIzin,
 )
+from permohonan.pengaturan_email import koneksi_smtp_dari_pengaturan
 
 # Urutan tingkat persetujuan pembuka (Rencana §4).
 TINGKAT_BERURUTAN = [
@@ -340,6 +341,10 @@ def urai_tautan_persetujuan(token):
 def _kirim_email(penerima, subjek, isi, base_url=""):
     """Kirim satu email; backend diatur settings (konsol di dev).
 
+    Bila SMTP dikonfigurasi di Pengaturan Email (Konsol Admin), pakai
+    koneksi SMTP tersimpan itu — tanpa redeploy atau ubah .env. Bila
+    belum dikonfigurasi, pakai backend bawaan settings seperti dulu.
+
     Mengembalikan True bila terkirim, False bila gagal — kegagalan
     dicatat pemanggil, bukan dilempar, agar pengajuan tidak gagal
     hanya karena email.
@@ -347,8 +352,21 @@ def _kirim_email(penerima, subjek, isi, base_url=""):
     pengirim = _pengaturan_teks("email_pengirim", "") or getattr(
         settings, "DEFAULT_FROM_EMAIL", ""
     )
+    balas_ke = _pengaturan_teks("email_balas_ke", "")
     try:
-        send_mail(subjek, isi, pengirim or None, [penerima])
+        koneksi = koneksi_smtp_dari_pengaturan()
+        if koneksi is not None:
+            pesan = EmailMessage(
+                subjek,
+                isi,
+                pengirim or None,
+                [penerima],
+                reply_to=[balas_ke] if balas_ke else None,
+                connection=koneksi,
+            )
+            pesan.send()
+        else:
+            send_mail(subjek, isi, pengirim or None, [penerima])
         return True
     except Exception:
         return False

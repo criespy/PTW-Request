@@ -5,14 +5,24 @@ Bukan Django Admin bawaan. Semua pembatasan hak ditegakkan di sini
 (sisi server), bukan hanya dengan menyembunyikan menu.
 """
 
+from django.contrib import messages
 from django.contrib.auth import logout as keluar_sesi
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.contrib.auth.views import LoginView
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views import View
 from django.views.generic import ListView, TemplateView, UpdateView
 from django.views.generic.edit import CreateView
+
+from permohonan.pengaturan_email import (
+    JEDA_UJI_DETIK,
+    KUNCI_SANDI,
+    baca_pengaturan_email,
+    kirim_email_uji,
+    simpan_pengaturan_email,
+)
 
 from data_master.models import (
     Area,
@@ -28,7 +38,13 @@ from permohonan.models import (
     PermohonanIzinKerja,
     StatusPermohonan,
 )
-from .forms import DAFTAR_MASTER, FORMULIR_MASTER, FormulirPengaturan, buat_formulir_master
+from .forms import (
+    DAFTAR_MASTER,
+    FORMULIR_MASTER,
+    FormulirEmail,
+    FormulirPengaturan,
+    buat_formulir_master,
+)
 from .izin import (
     boleh_kelola_master,
     boleh_kelola_pengguna,
@@ -294,13 +310,23 @@ class DaftarPengaturan(SuperuserMixin, ListView):
     paginate_by = 50
 
     def get_queryset(self):
-        return PengaturanSistem.objects.order_by("kunci")
+        # Kata sandi SMTP tidak tampil di daftar umum — hanya dikelola
+        # lewat Pengaturan Email (nilainya terenkripsi, tidak untuk dibaca).
+        return PengaturanSistem.objects.exclude(
+            kunci=KUNCI_SANDI
+        ).order_by("kunci")
 
 
 class UbahPengaturan(SuperuserMixin, UpdateView):
     template_name = "konsol/formulir.html"
     model = PengaturanSistem
     form_class = FormulirPengaturan
+
+    def dispatch(self, request, *args, **kwargs):
+        # Kata sandi SMTP tidak bisa diubah dari formulir umum.
+        if kwargs.get("pk") == KUNCI_SANDI:
+            return redirect("pengaturan-email")
+        return super().dispatch(request, *args, **kwargs)
 
     def get_success_url(self):
         return reverse("pengaturan")
@@ -313,6 +339,83 @@ class UbahPengaturan(SuperuserMixin, UpdateView):
         konteks = super().get_context_data(**kwargs)
         konteks.update({"judul": f"Ubah Pengaturan: {self.object.kunci}"})
         return konteks
+
+
+class PengaturanEmail(SuperuserMixin, TemplateView):
+    """Pengaturan server email SMTP — superuser saja.
+
+    Satu halaman untuk semua parameter SMTP + uji kirim. Kata sandi
+    tidak pernah dirender kembali ke halaman (field selalu kosong;
+    kosong saat simpan = pertahankan yang tersimpan).
+    """
+
+    template_name = "konsol/pengaturan_email.html"
+
+    def get_context_data(self, **kwargs):
+        konteks = super().get_context_data(**kwargs)
+        cfg = baca_pengaturan_email()
+        konteks.update(
+            {
+                "form": kwargs.get("form") or self._form_awal(cfg),
+                "sandi_terisi": cfg["sandi_terisi"],
+                "smtp_aktif": cfg["aktif"] and bool(cfg["host"]),
+                "host_saat_ini": cfg["host"],
+            }
+        )
+        return konteks
+
+    @staticmethod
+    def _form_awal(cfg):
+        awal = {k: v for k, v in cfg.items() if k not in ("sandi",)}
+        awal["sandi"] = ""
+        return FormulirEmail(initial=awal)
+
+    def post(self, request, *args, **kwargs):
+        form = FormulirEmail(request.POST)
+        if not form.is_valid():
+            return self.render_to_response(
+                self.get_context_data(form=form)
+            )
+        simpan_pengaturan_email(
+            form.cleaned_data, diubah_oleh=request.user.get_username()
+        )
+        messages.success(request, "Pengaturan email disimpan.")
+        return redirect("pengaturan-email")
+
+
+class UjiEmail(SuperuserMixin, View):
+    """Kirim satu email uji ke alamat yang dimasukkan admin (POST saja).
+
+    Sekali klik = sekali kirim, tanpa pengulangan. Dibatasi satu uji
+    per 30 detik per sesi. Pesan error SMTP dibersihkan dari kata sandi
+    sebelum ditampilkan.
+    """
+
+    def post(self, request, *args, **kwargs):
+        penerima = (request.POST.get("penerima") or "").strip().lower()
+        if "@" not in penerima or "." not in penerima.rsplit("@", 1)[-1]:
+            messages.error(request, "Masukkan alamat email penerima yang valid.")
+            return redirect("pengaturan-email")
+        sekarang = timezone.now()
+        terakhir = request.session.get("uji_email_terakhir")
+        if terakhir:
+            from django.utils.dateparse import parse_datetime
+
+            waktu_terakhir = parse_datetime(terakhir)
+            if waktu_terakhir and (sekarang - waktu_terakhir).total_seconds() < JEDA_UJI_DETIK:
+                messages.error(
+                    request,
+                    "Tunggu sebentar sebelum menguji lagi "
+                    f"(sekali per {JEDA_UJI_DETIK} detik).",
+                )
+                return redirect("pengaturan-email")
+        request.session["uji_email_terakhir"] = sekarang.isoformat()
+        berhasil, pesan = kirim_email_uji(penerima)
+        if berhasil:
+            messages.success(request, pesan)
+        else:
+            messages.error(request, pesan)
+        return redirect("pengaturan-email")
 
 
 # ------------------------------------------------------------------ log audit

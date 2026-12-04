@@ -34,6 +34,16 @@ urlpatterns = [
         name="pengaturan-ubah",
     ),
     path(
+        "konsol/pengaturan-email/",
+        views.PengaturanEmail.as_view(),
+        name="pengaturan-email",
+    ),
+    path(
+        "konsol/pengaturan-email/uji/",
+        views.UjiEmail.as_view(),
+        name="pengaturan-email-uji",
+    ),
+    path(
         "konsol/<slug:master>/",
         views.DaftarMaster.as_view(),
         name="master-daftar",

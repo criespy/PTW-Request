@@ -58,12 +58,17 @@ lengkap, Formulir Penutupan, dan PDF.
   menolak. Klik kedua, tingkat salah, atau penyetuju tidak layak
   menampilkan Konfirmasi Tidak Valid.
 - **Email pluggable**: backend mengikuti settings — konsol di
-  pengembangan, SMTP bila `EMAIL_HOST` diisi (belum diaktifkan; SMTP
-  produksi tetap menunggu identitas pengirim, Rencana Keputusan 3).
+  pengembangan, SMTP bila `EMAIL_HOST` diisi di .env. Sejak perubahan
+  ini, SMTP juga bisa dikonfigurasi dari Konsol Admin (khusus
+  superuser) di `/konsol/pengaturan-email/` — host, port, pengguna,
+  kata sandi (terenkripsi Fernet, kosong = pertahankan), TLS/SSL,
+  pengirim, dan Balas Ke — plus uji kirim email ke satu alamat.
+  Bila SMTP aktif di pengaturan, semua email PTW memakai server itu
+  tanpa redeploy; bila belum dikonfigurasi, perilaku lama tetap berlaku.
 - **Konsol**: Antrean HSE (`/konsol/antrean-hse/`), detail permit
   (`/konsol/izin/<id>/`) dengan lini masa persetujuan, dan kirim ulang
   email tahap. Login dan hak akses sama seperti Slice 1.
-- **Pengujian**: 58 uji (19 dari Slice 1 + 39 baru) — penomoran,
+- **Pengujian**: 83 uji (58 dari Slice 1+2 + 25 baru) — penomoran,
   validasi jadwal, pemicu Direktur, rantai persetujuan, auto-skip,
   klik pertama menang, perlindungan satu klik, penolakan, dan view
   pengajuan / persetujuan. Lolos di SQLite dan PostgreSQL 16.
