@@ -10,6 +10,13 @@ urlpatterns = [
     path("keluar/", views.keluar, name="keluar"),
     path("konsol/", views.BerandaView.as_view(), name="beranda"),
     path("konsol/log-audit/", views.DaftarLogAudit.as_view(), name="log-audit"),
+    path("konsol/antrean-hse/", views.DaftarAntreanHse.as_view(), name="antrean-hse"),
+    path("konsol/izin/<int:pk>/", views.DetailIzin.as_view(), name="detail-izin"),
+    path(
+        "konsol/izin/<int:pk>/kirim-ulang/",
+        views.KirimUlangEmail.as_view(),
+        name="kirim-ulang",
+    ),
     path("konsol/pengguna/", views.DaftarPengguna.as_view(), name="pengguna"),
     path(
         "konsol/pengguna/<int:pk>/aktif/",

@@ -21,6 +21,8 @@
 <div class="tata-letak">
   <nav class="menu-samping">
     <a href="{% url 'beranda' %}">Beranda</a>
+    <h2>Persetujuan</h2>
+    <a href="{% url 'antrean-hse' %}">Antrean HSE</a>
     <h2>Data Master</h2>
     {% for slug, judul in menu_master %}
       <a href="{% url 'master-daftar' master=slug %}">{{ judul }}</a>

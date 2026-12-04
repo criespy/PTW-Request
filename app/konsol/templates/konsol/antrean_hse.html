@@ -1,0 +1,24 @@
+{% extends "konsol/base.html" %}
+{% block judul %}Antrean HSE{% endblock %}
+{% block isi %}
+<h1>Antrean Persetujuan HSE</h1>
+<p>Permit yang menunggu keputusan tingkat HSE. Setiap Karyawan aktif di Departemen HSE dapat menyetujui lewat tautan emailnya sendiri — klik pertama menang, nama penyetuju dicatat.</p>
+{% if object_list %}
+  <table>
+    <thead><tr><th>Nomor Izin</th><th>Pemohon</th><th>Area</th><th>Diajukan Pada</th><th>Direktur</th></tr></thead>
+    <tbody>
+      {% for izin in object_list %}
+        <tr>
+          <td><a href="{% url 'detail-izin' pk=izin.pk %}">{{ izin.nomor_izin }}</a></td>
+          <td>{{ izin.nama_pemohon }}</td>
+          <td>{{ izin.nama_gedung_snapshot }} — {{ izin.nama_area_snapshot }}</td>
+          <td>{{ izin.diajukan_pada|date:"d M Y H:i" }}</td>
+          <td>{% if izin.memerlukan_direktur %}<span class="lencana">Diperlukan</span>{% else %}Tidak{% endif %}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <p>Tidak ada permit yang menunggu HSE saat ini.</p>
+{% endif %}
+{% endblock %}

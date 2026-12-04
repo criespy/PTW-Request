@@ -1,0 +1,23 @@
+{% load static %}<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block judul %}Izin Kerja{% endblock %} — ExpertPath Indonesia</title>
+  <link rel="stylesheet" href="{% static 'konsol/gaya.css' %}">
+</head>
+<body>
+<header class="kepala">
+  <div class="merek">ExpertPath Indonesia <span>Sistem Manajemen Permit</span></div>
+  <div class="pengguna"><a href="{% url 'masuk' %}" style="color:#fff">Masuk Konsol</a></div>
+</header>
+<main class="isi" style="max-width: 860px; margin: 1rem auto;">
+  {% if messages %}
+    <ul class="pesan">
+      {% for pesan in messages %}<li>{{ pesan }}</li>{% endfor %}
+    </ul>
+  {% endif %}
+  {% block isi %}{% endblock %}
+</main>
+</body>
+</html>

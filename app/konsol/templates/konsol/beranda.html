@@ -29,7 +29,7 @@
     <tbody>
       {% for izin in izin_terbaru %}
         <tr>
-          <td>{{ izin.nomor_izin }}</td>
+          <td><a href="{% url 'detail-izin' pk=izin.pk %}">{{ izin.nomor_izin }}</a></td>
           <td>{{ izin.nama_pemohon }}</td>
           <td><span class="lencana">{{ izin.get_status_display }}</span></td>
           <td>{{ izin.diajukan_pada|date:"d M Y H:i" }}</td>
@@ -38,6 +38,6 @@
     </tbody>
   </table>
 {% else %}
-  <p>Belum ada permit. Formulir pengajuan dan dasbor lengkap datang di Slice 2–3.</p>
+  <p>Belum ada permit. <a href="{% url 'ajukan' %}">Ajukan permit pertama</a> lewat formulir publik.</p>
 {% endif %}
 {% endblock %}

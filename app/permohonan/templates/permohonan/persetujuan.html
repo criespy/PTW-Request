@@ -1,0 +1,40 @@
+{% extends "permohonan/dasar.html" %}
+{% block judul %}Persetujuan Permit {{ izin.nomor_izin }}{% endblock %}
+{% block isi %}
+<h1>Persetujuan Permit {{ izin.nomor_izin }}</h1>
+<p>Anda masuk sebagai <strong>{{ email }}</strong> untuk tingkat <strong>{{ baris.get_tingkat_display }}</strong>.</p>
+<table>
+  <tr><th>Pemohon</th><td>{{ izin.nama_pemohon }} ({{ izin.email_pemohon }})</td></tr>
+  <tr><th>Area</th><td>{{ izin.nama_gedung_snapshot }} — {{ izin.nama_area_snapshot }}</td></tr>
+  <tr><th>Masa Berlaku</th><td>{{ izin.tanggal_mulai }} s.d. {{ izin.tanggal_selesai }}, {{ izin.jam_mulai }}–{{ izin.jam_selesai }}</td></tr>
+  <tr><th>Status Saat Ini</th><td><span class="lencana">{{ izin.get_status_display }}</span></td></tr>
+  {% if izin.memerlukan_direktur %}
+  <tr><th>Persetujuan Direktur</th><td><span class="lencana">Diperlukan</span> — {{ izin.alasan_memerlukan_direktur }}</td></tr>
+  {% endif %}
+</table>
+
+{% if aksi == "tolak" %}
+  <h2>Tolak Permit</h2>
+  <p>Alasan penolakan wajib diisi dan akan dikirim ke pemohon.</p>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="token" value="{{ token }}">
+    <input type="hidden" name="aksi" value="tolak">
+    <p><label for="id_alasan">Alasan Penolakan</label>
+    <textarea name="alasan" id="id_alasan" rows="4" required></textarea></p>
+    <p><button type="submit" class="tombol">Tolak Permit</button></p>
+  </form>
+  <p><a href="{% url 'persetujuan' %}?token={{ token }}&amp;aksi=setuju">Batal — kembali ke persetujuan</a></p>
+{% else %}
+  <h2>Setujui Permit</h2>
+  <p>Dengan menyetujui, nama dan email Anda tercatat sebagai penyetuju tingkat {{ baris.get_tingkat_display }}.</p>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="token" value="{{ token }}">
+    <input type="hidden" name="aksi" value="setuju">
+    <p><button type="submit" class="tombol">Setujui Permit</button></p>
+  </form>
+  <p><a href="{% url 'persetujuan' %}?token={{ token }}&amp;aksi=tolak">Tolak permit ini</a></p>
+{% endif %}
+<p><a href="{% url 'detail-izin' nomor=izin.nomor_izin %}">Lihat detail permit</a></p>
+{% endblock %}

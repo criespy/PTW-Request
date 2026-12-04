@@ -20,11 +20,13 @@ from data_master.models import (
     Karyawan,
     PenyetujuArea,
 )
+from permohonan.alur_kerja import kirim_ulang_email_tahap
 from permohonan.models import (
     LogAudit,
     PengaturanSistem,
     Pengguna,
     PermohonanIzinKerja,
+    StatusPermohonan,
 )
 from .forms import DAFTAR_MASTER, FORMULIR_MASTER, FormulirPengaturan, buat_formulir_master
 from .izin import (
@@ -325,3 +327,67 @@ class DaftarLogAudit(KonsolMixin, ListView):
         return LogAudit.objects.select_related("permohonan").order_by(
             "-terjadi_pada"
         )
+
+
+# ------------------------------------------------------------------ izin
+class DaftarAntreanHse(KonsolMixin, ListView):
+    """Antrean persetujuan HSE — permit yang menunggu tingkat HSE."""
+
+    template_name = "konsol/antrean_hse.html"
+    paginate_by = 25
+
+    def get_queryset(self):
+        return (
+            PermohonanIzinKerja.objects.filter(
+                status=StatusPermohonan.MENUNGGU_HSE
+            )
+            .select_related("gedung", "area")
+            .order_by("-diajukan_pada")
+        )
+
+
+class DetailIzin(KonsolMixin, TemplateView):
+    """Detail permit di Konsol — semua bagian + lini masa persetujuan."""
+
+    template_name = "konsol/detail_izin.html"
+
+    def get_context_data(self, **kwargs):
+        konteks = super().get_context_data(**kwargs)
+        izin = get_object_or_404(
+            PermohonanIzinKerja.objects.select_related(
+                "gedung", "area", "departemen", "perusahaan"
+            ).prefetch_related(
+                "daftar_pekerja",
+                "daftar_pekerjaan",
+                "daftar_apd",
+                "daftar_checklist",
+                "daftar_persetujuan",
+                "daftar_log_audit",
+            ),
+            pk=kwargs["pk"],
+        )
+        konteks["izin"] = izin
+        return konteks
+
+
+class KirimUlangEmail(KonsolMixin, View):
+    """Kirim ulang email tahap yang sedang menunggu (POST saja)."""
+
+    def post(self, request, pk):
+        izin = get_object_or_404(PermohonanIzinKerja, pk=pk)
+        base_url = request.build_absolute_uri("/").rstrip("/")
+        terkirim = kirim_ulang_email_tahap(izin, base_url)
+        from django.contrib import messages
+
+        if terkirim:
+            messages.success(
+                request,
+                f"Email tahap dikirim ulang ke {', '.join(terkirim)}.",
+            )
+        else:
+            messages.error(
+                request,
+                "Tidak ada email yang terkirim — periksa data master "
+                "penyetuju tingkat ini.",
+            )
+        return redirect("detail-izin", pk=pk)

@@ -25,8 +25,48 @@ email satu klik yang sama, di database baru yang bersih (fresh).
   `EXPERTPATH_HSE` ditinggalkan apa adanya — tidak disentuh, tidak dibaca,
   tidak dimigrasi.
 
-Yang **belum** ada di Slice 1 (Slice 2–3): formulir pengajuan, mesin persetujuan,
-dasbor, Formulir Penutupan, dan PDF.
+Yang **belum** ada di Slice 1–2 (Slice 3): dasbor Administrator (HSE)
+lengkap, Formulir Penutupan, dan PDF.
+
+## Slice 2 — yang baru di repo ini
+
+- **Formulir pengajuan publik** (`/ajukan/`, tanpa login): kategori
+  pemohon Internal / Eksternal (perusahaan wajib untuk Eksternal),
+  Gedung + Area (Area tersaring menurut Gedung), Dari–Sampai + Jam
+  Mulai / Jam Selesai, pekerja (nama sesuai jumlah), Kategori Pekerjaan
+  multi-select dari data master + uraian per kategori, checklist per
+  kategori yang dipilih, dan APD. Lencana Direktur tampil langsung di
+  formulir bila jadwal melewati 17:00 atau jatuh Sabtu / Minggu
+  (hari libur diperiksa server saat pengajuan).
+- **Validasi jadwal di server** (`validasi_jadwal()`): tidak backdated
+  (Dari Tanggal ≥ hari pengajuan), maksimal 7 hari kalender inklusif.
+- **Penomoran** sudah ada di Slice 1; Slice 2 memakainya saat pengajuan
+  tersimpan — satu urutan per kategori per bulan, reset bulanan.
+- **Mesin persetujuan** (`permohonan/alur_kerja.py`): Pemberi Kerja →
+  Area → HSE (kelompok Departemen HSE, klik pertama menang, nama
+  penyetuju dicatat) → Direktur bersyarat (`perlu_persetujuan_direktur()`
+  atas setiap tanggal: Sabtu / Minggu / hari libur dari
+  `master_hari_libur`, atau jam selesai setelah 17:00; tepat 17:00
+  tidak memicu). Auto-skip tingkat berikut bila orangnya sama, dengan
+  catatan; penolakan di tingkat mana pun butuh alasan → REJECTED;
+  kelayakan diperiksa ulang saat klik; permit tanpa penyetuju ditahan
+  dan admin diberi tahu.
+- **Tautan persetujuan bertanda tangan**: tiap penerima mendapat
+  tautannya sendiri (`/persetujuan/?token=...`, ditandatangani dengan
+  `SECRET_KEY`, berlaku 30 hari). GET menampilkan halaman konfirmasi;
+  POST yang memutuskan — prefetch email tidak bisa menyetujui /
+  menolak. Klik kedua, tingkat salah, atau penyetuju tidak layak
+  menampilkan Konfirmasi Tidak Valid.
+- **Email pluggable**: backend mengikuti settings — konsol di
+  pengembangan, SMTP bila `EMAIL_HOST` diisi (belum diaktifkan; SMTP
+  produksi tetap menunggu identitas pengirim, Rencana Keputusan 3).
+- **Konsol**: Antrean HSE (`/konsol/antrean-hse/`), detail permit
+  (`/konsol/izin/<id>/`) dengan lini masa persetujuan, dan kirim ulang
+  email tahap. Login dan hak akses sama seperti Slice 1.
+- **Pengujian**: 58 uji (19 dari Slice 1 + 39 baru) — penomoran,
+  validasi jadwal, pemicu Direktur, rantai persetujuan, auto-skip,
+  klik pertama menang, perlindungan satu klik, penolakan, dan view
+  pengajuan / persetujuan. Lolos di SQLite dan PostgreSQL 16.
 
 ## Teknologi
 
