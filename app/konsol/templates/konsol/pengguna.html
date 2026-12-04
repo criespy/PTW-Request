@@ -1,0 +1,33 @@
+{% extends "konsol/base.html" %}
+{% block judul %}Pengguna{% endblock %}
+{% block isi %}
+<h1>Pengguna</h1>
+<p>Data master pengguna hanya untuk superuser. Akun baru dibuat lewat perintah
+<code>siapkan_admin_pertama</code> atau <code>createsuperuser</code> — detail
+pengguna selalu dibaca dari Karyawan yang tertaut.</p>
+<table>
+  <thead>
+    <tr><th>Username</th><th>Nama</th><th>Email</th><th>Peran</th><th>Sumber Login</th><th>Aktif</th><th>Aksi</th></tr>
+  </thead>
+  <tbody>
+    {% for pengguna in object_list %}
+      <tr>
+        <td>{{ pengguna.username }}</td>
+        <td>{{ pengguna.karyawan.nama_karyawan }}</td>
+        <td>{{ pengguna.karyawan.email }}</td>
+        <td>{{ pengguna.peran }}</td>
+        <td>{{ pengguna.sumber_login }}</td>
+        <td>{% if pengguna.aktif %}Ya{% else %}Tidak{% endif %}</td>
+        <td>
+          <form method="post" action="{% url 'pengguna-aktif' pk=pengguna.pk %}" class="sebaris">
+            {% csrf_token %}
+            <button type="submit">{% if pengguna.aktif %}Nonaktifkan{% else %}Aktifkan{% endif %}</button>
+          </form>
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="7">Belum ada pengguna.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

@@ -1,0 +1,140 @@
+/* Konsol Admin — Sistem Manajemen Permit, ExpertPath Indonesia.
+   Bukan Django Admin bawaan. Palet: navy + kuning safety. */
+
+:root {
+  --navy: #0b3d5c;
+  --navy-gelap: #072a40;
+  --kuning: #f2b705;
+  --abu: #f4f6f8;
+  --garis: #d8dee3;
+  --teks: #1d2b36;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--teks);
+  background: var(--abu);
+}
+
+.kepala {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--navy);
+  color: #fff;
+  padding: 0.6rem 1.2rem;
+}
+
+.merek { font-weight: 700; font-size: 1.1rem; }
+.merek span { font-weight: 400; opacity: 0.85; font-size: 0.9rem; margin-left: 0.4rem; }
+
+.pengguna { display: flex; align-items: center; gap: 0.8rem; font-size: 0.9rem; }
+.pengguna button, .keluar button {
+  background: transparent;
+  color: #fff;
+  border: 1px solid #fff;
+  border-radius: 4px;
+  padding: 0.25rem 0.6rem;
+  cursor: pointer;
+}
+
+.tata-letak { display: flex; min-height: calc(100vh - 48px); }
+
+.menu-samping {
+  width: 220px;
+  flex-shrink: 0;
+  background: #fff;
+  border-right: 1px solid var(--garis);
+  padding: 1rem 0.8rem;
+}
+
+.menu-samping h2 {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #6b7a86;
+  margin: 1rem 0 0.3rem;
+}
+
+.menu-samping a {
+  display: block;
+  color: var(--navy);
+  text-decoration: none;
+  padding: 0.35rem 0.5rem;
+  border-radius: 4px;
+}
+
+.menu-samping a:hover { background: var(--abu); }
+.menu-samping .catatan { font-size: 0.8rem; color: #6b7a86; }
+
+.isi { flex: 1; padding: 1.2rem 1.6rem; background: #fff; margin: 0.8rem; border: 1px solid var(--garis); border-radius: 6px; }
+.isi h1 { margin-top: 0; color: var(--navy); }
+
+table { border-collapse: collapse; width: 100%; margin: 0.8rem 0; }
+th, td { border-bottom: 1px solid var(--garis); padding: 0.45rem 0.6rem; text-align: left; vertical-align: top; }
+th { background: var(--abu); color: var(--navy); }
+
+.tombol {
+  display: inline-block;
+  background: var(--kuning);
+  color: var(--navy-gelap);
+  font-weight: 700;
+  padding: 0.45rem 0.9rem;
+  border-radius: 4px;
+  border: none;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+button { cursor: pointer; }
+.sebaris { display: inline; }
+
+.lencana {
+  background: var(--abu);
+  border: 1px solid var(--garis);
+  border-radius: 10px;
+  padding: 0.1rem 0.5rem;
+  font-size: 0.85rem;
+}
+
+.kartu-ringkasan { display: flex; flex-wrap: wrap; gap: 0.8rem; margin: 1rem 0; }
+.kartu {
+  border: 1px solid var(--garis);
+  border-left: 4px solid var(--kuning);
+  border-radius: 6px;
+  padding: 0.8rem 1rem;
+  min-width: 150px;
+}
+.kartu strong { display: block; font-size: 1.6rem; color: var(--navy); }
+.kartu span { font-size: 0.85rem; color: #55636e; }
+
+.peringatan { border: 1px solid #e0a800; background: #fff8e1; border-radius: 6px; padding: 0.6rem 1rem; }
+.peringatan h2 { margin: 0.2rem 0; color: #7a5b00; }
+
+.galat { color: #a10000; font-weight: 700; }
+
+.halaman-masuk { display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+.kartu-masuk {
+  background: #fff;
+  border: 1px solid var(--garis);
+  border-top: 5px solid var(--kuning);
+  border-radius: 8px;
+  padding: 1.6rem 2rem;
+  width: 380px;
+  max-width: 92vw;
+}
+.kartu-masuk h1 { color: var(--navy); margin-bottom: 0.2rem; }
+.kartu-masuk .catatan { color: #6b7a86; font-size: 0.9rem; }
+
+form p { margin: 0.7rem 0; }
+form label { display: block; font-weight: 600; margin-bottom: 0.2rem; }
+form input, form select, form textarea { width: 100%; padding: 0.45rem; border: 1px solid var(--garis); border-radius: 4px; }
+form input[type="checkbox"] { width: auto; }
+
+@media (max-width: 700px) {
+  .tata-letak { flex-direction: column; }
+  .menu-samping { width: 100%; border-right: none; border-bottom: 1px solid var(--garis); }
+}

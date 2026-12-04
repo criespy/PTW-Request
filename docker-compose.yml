@@ -1,0 +1,50 @@
+# Sistem Manajemen Permit — ExpertPath Indonesia
+# Django + Gunicorn + PostgreSQL 16. Database baru EXPERTPATH_PERMIT2WORK.
+# Database lama EXPERTPATH_HSE tidak dipakai di sini sama sekali.
+services:
+  db:
+    image: postgres:16
+    container_name: ptw-db
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-EXPERTPATH_PERMIT2WORK}
+      POSTGRES_USER: ${POSTGRES_USER:-ptw}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Isi POSTGRES_PASSWORD di .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-ptw} -d $${POSTGRES_DB:-EXPERTPATH_PERMIT2WORK}"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 10s
+
+  app:
+    build: ./app
+    image: ptw-app:latest
+    container_name: ptw-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: ${POSTGRES_DB:-EXPERTPATH_PERMIT2WORK}
+      DB_USER: ${POSTGRES_USER:-ptw}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Isi POSTGRES_PASSWORD di .env}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Isi DJANGO_SECRET_KEY di .env}
+      DJANGO_DEBUG: "0"
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-ptw.expertpath.id}
+      DJANGO_SUPERUSER_USERNAME: ${DJANGO_SUPERUSER_USERNAME:-}
+      DJANGO_SUPERUSER_EMAIL: ${DJANGO_SUPERUSER_EMAIL:-}
+      DJANGO_SUPERUSER_PASSWORD: ${DJANGO_SUPERUSER_PASSWORD:-}
+    ports:
+      - "127.0.0.1:8000:8000"
+
+volumes:
+  postgres_data:

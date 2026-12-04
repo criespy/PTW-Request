@@ -1,0 +1,173 @@
+# Sistem Manajemen Permit — ExpertPath Indonesia
+
+Permit to Work (PTW) — Izin Kerja Risiko Tinggi — sebagai aplikasi Django.
+Menggantikan workflow n8n yang rapuh, dengan rantai persetujuan dan pengalaman
+email satu klik yang sama, di database baru yang bersih (fresh).
+
+> Program ini memakai nama ExpertPath Indonesia.
+
+## Slice 1 — yang sudah ada di repo ini
+
+- Kerangka Django 5.2 + Python 3.13, aplikasi `permohonan` dan `data_master`.
+- **24 tabel** sebagai model Django + migrasi, sesuai Desain Database PTW:
+  11 master, 9 transaksi permohonan, 4 sistem & audit.
+- **Konsol Admin kustom** (bukan Django Admin bawaan): login, menu per fungsi,
+  dan CRUD data master. Administrator (HSE) dapat mengelola data master
+  operasional, **kecuali** data master pengguna — itu khusus superuser,
+  ditegakkan di sisi server.
+- Login lokal Django untuk MVP. Pengguna tertaut ke `master_karyawan`
+  (`pengguna.karyawan_id` wajib + unik); detail pengguna selalu dibaca dari
+  karyawan, tidak pernah diduplikasi.
+- LDAP disiapkan saja (`django-auth-ldap` sebagai backend opsional,
+  `LDAP_AKTIF=false` secara bawaan) — **tidak diaktifkan**.
+- Docker Compose: Django + Gunicorn + PostgreSQL 16.
+- Database baru **`EXPERTPATH_PERMIT2WORK`**. Database lama
+  `EXPERTPATH_HSE` ditinggalkan apa adanya — tidak disentuh, tidak dibaca,
+  tidak dimigrasi.
+
+Yang **belum** ada di Slice 1 (Slice 2–3): formulir pengajuan, mesin persetujuan,
+dasbor, Formulir Penutupan, dan PDF.
+
+## Teknologi
+
+| Lapisan | Pilihan |
+| --- | --- |
+| Framework | Django 5.2 (LTS) + template Django |
+| Bahasa | Python 3.13 |
+| Database | PostgreSQL 16, database `EXPERTPATH_PERMIT2WORK` |
+| Server aplikasi | Gunicorn dalam Docker, di belakang Caddy |
+| Host (usulan) | archi02, `ptw.expertpath.id` |
+| Email | SMTP `mail.expertpath.id:587`, STARTTLS |
+| Zona waktu | Asia/Jakarta di mana-mana |
+
+## Struktur
+
+```
+.
+├── docker-compose.yml        # app + Postgres 16
+├── .env.example              # contoh variabel lingkungan (tanpa rahasia)
+├── app/
+│   ├── manage.py
+│   ├── requirements.txt
+│   ├── Dockerfile
+│   ├── entrypoint.sh
+│   ├── config/               # settings, urls, wsgi, asgi
+│   ├── data_master/          # model master: Gedung, Area, Karyawan, ...
+│   ├── permohonan/           # model transaksi + alur_kerja.py (penomoran)
+│   └── konsol/               # Konsol Admin kustom (login + CRUD master)
+└── README.md
+```
+
+## Menjalankan secara lokal (pengembangan)
+
+Butuh Python 3.13 dan PostgreSQL 16, atau cukup Docker (lihat bawah).
+
+```bash
+cd app
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp ../.env.example ../.env   # lalu isi rahasianya
+# Untuk cek cepat tanpa Postgres, pakai SQLite:
+DB_ENGINE=sqlite python manage.py migrate
+DB_ENGINE=sqlite python manage.py createsuperuser
+DB_ENGINE=sqlite python manage.py runserver
+```
+
+> SQLite hanya untuk cek cepat di laptop. Default yang dikirim adalah
+> PostgreSQL — jangan jadikan SQLite sebagai default produksi.
+
+## Menjalankan dengan Docker
+
+```bash
+cp .env.example .env   # isi DJANGO_SECRET_KEY, DB_PASSWORD, dst.
+docker compose up --build -d
+docker compose exec app python manage.py createsuperuser
+```
+
+Aplikasi berjalan di `http://localhost:8000`, Konsol Admin di
+`http://localhost:8000/konsol/`. Database Postgres tidak dipublikasikan
+ke host secara bawaan.
+
+## Penyiapan awal (setelah migrasi, sebelum go-live)
+
+Urutan ini mengikuti Desain Database Bagian 8:
+
+```bash
+# 1. Buat administrator pertama (Karyawan + akun Pengguna peran ADMIN).
+#    Kata sandi akun login dibuat lewat createsuperuser, tidak pernah
+#    ditulis di dokumen atau di repo.
+python manage.py siapkan_admin_pertama --nama Aries --email aries@expertpath.id --username aries
+python manage.py createsuperuser --username aries --email aries@expertpath.id
+
+# 2. Muat data awal: 5 Kategori Pekerjaan, 2 item Checklist Penutupan,
+#    dan kunci pengaturan_sistem (termasuk ldap_* yang nonaktif).
+python manage.py muat_data_awal
+
+# 3. Administrator pertama mengisi data master dari nol di Konsol Admin:
+#    Departemen → Gedung → Area → Karyawan → Perusahaan eksternal →
+#    Penyetuju Area → Kategori Pekerjaan → APD & Checklist → Checklist
+#    Penutupan → Hari Libur → Pengaturan Sistem.
+```
+
+## Penomoran permit
+
+`permohonan/alur_kerja.py::terbitkan_nomor_permit()` menerbitkan nomor
+secara atomik dari `urutan_nomor_izin`, satu urutan per kategori per bulan:
+
+- Internal: `PTW/INT/<tahun>/<bulan>/<nomor urut 4 digit>`
+- Eksternal: `PTW/EXT/<tahun>/<bulan>/<nomor urut 4 digit>`
+
+Nomor urut di-reset setiap bulan (0001 di bulan baru) dan tidak pernah
+dipakai ulang di dalam bulan yang sama.
+
+## Konvensi penamaan (Rencana §6.1)
+
+- Tabel: `snake_case` Bahasa (`master_gedung`, `permohonan_izin_kerja`).
+- Class Django: `PascalCase` Bahasa (`PermohonanIzinKerja`, `Karyawan`).
+- Fungsi: `snake_case` Bahasa (`terbitkan_nomor_permit()`).
+- Nilai status: **tetap Inggris, huruf besar** (`APPROVED`, `REJECTED`,
+  `PENDING_USER_APPROVAL`, `PENDING_HSE_APPROVAL`,
+  `PENDING_DIRECTOR_APPROVAL`, `CLOSED`, `PENDING_CLOSING_*`).
+  Ini pengecualian yang disengaja di Rencana §6.1 — dokumen Desain
+  Database memakai padanan Bahasa untuk status yang sama
+  (`MENUNGGU_PEMBERI_KERJA` = `PENDING_USER_APPROVAL`,
+  `DISETUJUI` = `APPROVED`, `DITUTUP` = `CLOSED`, dst.).
+  Kode memakai nilai Inggris; label tampil di layar memakai Bahasa.
+- Nilai kategori pemohon juga Inggris: `INTERNAL`, `EXTERNAL`.
+
+## Peran & hak akses Konsol Admin
+
+| Peran | Hak di Konsol Admin |
+| --- | --- |
+| Superuser (administrator pertama) | Semua, termasuk data master pengguna (`pengguna`) dan Pengaturan Sistem. |
+| `ADMIN` / `HSE` | Lihat dasbor + tambah/ubah/nonaktifkan data master operasional (Gedung, Area, Departemen, Karyawan, Perusahaan, Penyetuju Area, Jenis Pekerjaan, APD, Checklist, Checklist Penutupan, Hari Libur). |
+| `PENGAWAS` | Lihat saja. |
+| Tanpa akun tertaut | Tidak bisa masuk Konsol Admin. |
+
+Pembatasan ditegakkan di view (sisi server), bukan hanya dengan
+menyembunyikan menu. Membuka URL pengguna secara langsung sebagai
+Administrator (HSE) ditolak dengan 403.
+
+## LDAP (nanti, v1.1)
+
+- `LDAP_AKTIF=false` secara bawaan. Selama false, semua login lokal.
+- Untuk mengaktifkan nanti: pasang `app/requirements-ldap.txt`,
+  isi `LDAP_SERVER_URL`, `LDAP_BASE_DN`, `LDAP_BIND_DN`, dan
+  `LDAP_BIND_PASSWORD` di `.env`, lalu set `LDAP_AKTIF=true`.
+- LDAP hanya menjawab "siapa orang ini" — peran tetap diatur admin di
+  `pengguna`, hak persetujuan tetap dibaca dari `master_karyawan`.
+
+## Pengujian
+
+```bash
+cd app
+DB_ENGINE=sqlite python manage.py test
+```
+
+Termasuk uji penomoran (`terbitkan_nomor_permit`), uji model master,
+dan uji hak akses Konsol Admin.
+
+## Cadangan
+
+Database baru dicadangkan dengan `pg_dump` — lihat Rencana Bagian 12.
+Database lama tidak pernah dicadangkan dari sini; ia bukan bagian sistem ini.

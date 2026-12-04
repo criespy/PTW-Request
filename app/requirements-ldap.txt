@@ -1,0 +1,4 @@
+# Opsional, hanya untuk aktivasi LDAP (v1.1). JANGAN dipasang untuk MVP.
+# Pasang dengan: pip install -r requirements-ldap.txt
+# Lalu isi LDAP_* di .env dan set LDAP_AKTIF=true.
+django-auth-ldap>=4.8

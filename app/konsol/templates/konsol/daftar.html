@@ -1,0 +1,39 @@
+{% extends "konsol/base.html" %}
+{% block judul %}{{ judul }}{% endblock %}
+{% block isi %}
+<h1>{{ judul }}</h1>
+{% if boleh_ubah %}
+  <p><a class="tombol" href="{% url 'master-tambah' master=slug %}">Tambah {{ judul }}</a></p>
+{% endif %}
+<table>
+  <thead>
+    <tr>
+      {% for _, label in kolom %}<th>{{ label }}</th>{% endfor %}
+      <th>Aktif</th>
+      {% if boleh_ubah %}<th>Aksi</th>{% endif %}
+    </tr>
+  </thead>
+  <tbody>
+    {% for baris, nilai in baris_tabel %}
+      <tr>
+        {% for isi in nilai %}<td>{{ isi }}</td>{% endfor %}
+        <td>{% if baris.aktif %}Ya{% else %}Tidak{% endif %}</td>
+        {% if boleh_ubah %}
+          <td>
+            <a href="{% url 'master-ubah' master=slug pk=baris.pk %}">Ubah</a>
+            <form method="post" action="{% url 'master-aktif' master=slug pk=baris.pk %}" class="sebaris">
+              {% csrf_token %}
+              <button type="submit">{% if baris.aktif %}Nonaktifkan{% else %}Aktifkan{% endif %}</button>
+            </form>
+          </td>
+        {% endif %}
+      </tr>
+    {% empty %}
+      <tr><td colspan="10">Belum ada data. Tambahkan lewat tombol di atas.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% if is_paginated %}
+  <p>Halaman {{ page_obj.number }} dari {{ page_obj.paginator.num_pages }}</p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,11 @@
+{% extends "konsol/base.html" %}
+{% block judul %}Keluar{% endblock %}
+{% block isi %}
+<h1>Keluar</h1>
+<p>Yakin ingin keluar dari Konsol Admin?</p>
+<form method="post">
+  {% csrf_token %}
+  <button type="submit" class="tombol">Ya, keluar</button>
+  <a href="{% url 'beranda' %}">Batal</a>
+</form>
+{% endblock %}

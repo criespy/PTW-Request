@@ -1,0 +1,27 @@
+{% extends "konsol/base.html" %}
+{% block judul %}Log Audit{% endblock %}
+{% block isi %}
+<h1>Log Audit</h1>
+<p>Hanya baca — log audit bersifat append-only dan tidak bisa diubah dari Konsol.</p>
+<table>
+  <thead>
+    <tr><th>Terjadi Pada</th><th>Kejadian</th><th>Permit</th><th>Pelaku</th><th>Tingkat</th></tr>
+  </thead>
+  <tbody>
+    {% for baris in object_list %}
+      <tr>
+        <td>{{ baris.terjadi_pada|date:"d M Y H:i" }}</td>
+        <td>{{ baris.kejadian }}</td>
+        <td>{{ baris.permohonan.nomor_izin|default:"—" }}</td>
+        <td>{{ baris.pelaku|default:"—" }}</td>
+        <td>{{ baris.tingkat|default:"—" }}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="5">Belum ada entri log audit.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% if is_paginated %}
+  <p>Halaman {{ page_obj.number }} dari {{ page_obj.paginator.num_pages }}</p>
+{% endif %}
+{% endblock %}

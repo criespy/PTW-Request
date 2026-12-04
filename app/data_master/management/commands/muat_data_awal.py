@@ -1,0 +1,74 @@
+"""
+Muat data awal ke database baru yang masih kosong.
+
+Idempotent — aman dijalankan berulang. Mengisi:
+- 5 Kategori Pekerjaan awal (Hot Work, Confined Space, Lifting Permit,
+  Maintenance, Fall Protection).
+- 2 item Checklist Penutupan awal ("Apakah area sudah bersih?" dan
+  "Apakah peralatan sudah dirapikan?").
+- Kunci pengaturan_sistem (termasuk ldap_* yang nonaktif secara bawaan).
+"""
+
+from django.core.management.base import BaseCommand
+
+from data_master.models import ItemChecklistPenutupan, JenisPekerjaan
+from permohonan.models import PengaturanSistem
+
+KATEGORI_AWAL = [
+    ("HOT-WORK", "Hot Work", "Pekerjaan panas: pengelasan, pemotongan, gerinda.", 1),
+    ("CONFINED", "Confined Space", "Pekerjaan di ruang terbatas.", 2),
+    ("LIFTING", "Lifting Permit", "Pekerjaan pengangkatan beban.", 3),
+    ("MAINTENANCE", "Maintenance", "Pekerjaan perawatan / perbaikan.", 4),
+    ("FALL", "Fall Protection", "Pekerjaan di ketinggian.", 5),
+]
+
+ITEM_PENUTUPAN_AWAL = [
+    ("TUTUP-01", "Apakah area sudah bersih?", True, 1),
+    ("TUTUP-02", "Apakah peralatan sudah dirapikan?", True, 2),
+]
+
+PENGATURAN_AWAL = [
+    ("jam_batas_direktur", "17:00", "Selesai setelah jam ini memicu persetujuan Direktur"),
+    ("kode_departemen_hse", "HSE", "Kode departemen yang anggotanya boleh menyetujui tingkat HSE"),
+    ("maks_hari_berlaku", "7", "Batas masa berlaku izin dalam hari kalender"),
+    ("email_admin", "aries@expertpath.id", "Administrator pertama — penerima peringatan konfigurasi"),
+    ("email_pengirim", "", "Alamat pengirim email PTW — isi lewat Konsol Admin"),
+    ("nama_perusahaan", "ExpertPath Indonesia", "Nama pada PDF izin"),
+    ("ldap_aktif", "false", "Opsi LDAP: false = semua login lokal; aktifkan di tahap LDAP"),
+    ("ldap_server_url", "", "Alamat server LDAP — isi saat aktivasi LDAP"),
+    ("ldap_base_dn", "", "Base DN pencarian pengguna LDAP — isi saat aktivasi LDAP"),
+    ("ldap_bind_dn", "", "DN akun baca direktori — kata sandinya secret server, bukan di sini"),
+    ("ldap_atribut_email", "mail", "Atribut LDAP untuk email karyawan saat sinkronisasi"),
+    ("ldap_atribut_nama", "cn", "Atribut LDAP untuk nama karyawan saat sinkronisasi"),
+]
+
+
+class Command(BaseCommand):
+    help = "Muat data awal (kategori, checklist penutupan, pengaturan sistem)."
+
+    def handle(self, *args, **options):
+        for kode, nama, deskripsi, urutan in KATEGORI_AWAL:
+            _, dibuat = JenisPekerjaan.objects.get_or_create(
+                kode_jenis=kode,
+                defaults={
+                    "nama_jenis": nama,
+                    "deskripsi": deskripsi,
+                    "urutan": urutan,
+                },
+            )
+            self.stdout.write(f"Kategori {kode}: {'dibuat' if dibuat else 'sudah ada'}")
+
+        for kode, teks, wajib, urutan in ITEM_PENUTUPAN_AWAL:
+            _, dibuat = ItemChecklistPenutupan.objects.get_or_create(
+                kode_item=kode,
+                defaults={"teks_item": teks, "wajib": wajib, "urutan": urutan},
+            )
+            self.stdout.write(f"Item penutupan {kode}: {'dibuat' if dibuat else 'sudah ada'}")
+
+        for kunci, nilai, deskripsi in PENGATURAN_AWAL:
+            _, dibuat = PengaturanSistem.objects.get_or_create(
+                kunci=kunci, defaults={"nilai": nilai, "deskripsi": deskripsi}
+            )
+            self.stdout.write(f"Pengaturan {kunci}: {'dibuat' if dibuat else 'sudah ada'}")
+
+        self.stdout.write(self.style.SUCCESS("Data awal selesai dimuat."))

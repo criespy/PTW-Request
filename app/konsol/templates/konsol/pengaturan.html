@@ -1,0 +1,23 @@
+{% extends "konsol/base.html" %}
+{% block judul %}Pengaturan Sistem{% endblock %}
+{% block isi %}
+<h1>Pengaturan Sistem</h1>
+<p>Hanya superuser. Kunci <code>ldap_*</code> tetap nonaktif sampai aktivasi LDAP (v1.1).</p>
+<table>
+  <thead>
+    <tr><th>Kunci</th><th>Nilai</th><th>Deskripsi</th><th>Aksi</th></tr>
+  </thead>
+  <tbody>
+    {% for item in object_list %}
+      <tr>
+        <td><code>{{ item.kunci }}</code></td>
+        <td>{{ item.nilai }}</td>
+        <td>{{ item.deskripsi }}</td>
+        <td><a href="{% url 'pengaturan-ubah' pk=item.pk %}">Ubah</a></td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="4">Belum ada pengaturan. Jalankan <code>muat_data_awal</code>.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

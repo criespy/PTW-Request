@@ -1,0 +1,43 @@
+{% extends "konsol/base.html" %}
+{% block judul %}Beranda{% endblock %}
+{% block isi %}
+<h1>Konsol Admin — Beranda</h1>
+<p>Selamat datang di Konsol Admin Sistem Manajemen Permit, ExpertPath Indonesia.</p>
+
+{% if peringatan %}
+  <div class="peringatan">
+    <h2>Perlu Perhatian</h2>
+    <ul>
+      {% for item in peringatan %}<li>{{ item }}</li>{% endfor %}
+    </ul>
+  </div>
+{% endif %}
+
+<div class="kartu-ringkasan">
+  <div class="kartu"><strong>{{ total_izin }}</strong><span>Total Permit Diterbitkan</span></div>
+  <div class="kartu"><strong>{{ izin_terbuka }}</strong><span>Permit Terbuka</span></div>
+  <div class="kartu"><strong>{{ izin_tertutup }}</strong><span>Permit Tertutup</span></div>
+  <div class="kartu"><strong>{{ jumlah_karyawan }}</strong><span>Karyawan Aktif</span></div>
+  <div class="kartu"><strong>{{ jumlah_area }}</strong><span>Area</span></div>
+  <div class="kartu"><strong>{{ jumlah_penyetuju_area }}</strong><span>Penyetuju Area Aktif</span></div>
+</div>
+
+<h2>Permit Terbaru</h2>
+{% if izin_terbaru %}
+  <table>
+    <thead><tr><th>Nomor Izin</th><th>Pemohon</th><th>Status</th><th>Diajukan Pada</th></tr></thead>
+    <tbody>
+      {% for izin in izin_terbaru %}
+        <tr>
+          <td>{{ izin.nomor_izin }}</td>
+          <td>{{ izin.nama_pemohon }}</td>
+          <td><span class="lencana">{{ izin.get_status_display }}</span></td>
+          <td>{{ izin.diajukan_pada|date:"d M Y H:i" }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <p>Belum ada permit. Formulir pengajuan dan dasbor lengkap datang di Slice 2–3.</p>
+{% endif %}
+{% endblock %}

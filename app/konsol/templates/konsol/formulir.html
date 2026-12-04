@@ -1,0 +1,13 @@
+{% extends "konsol/base.html" %}
+{% block judul %}{{ judul }}{% endblock %}
+{% block isi %}
+<h1>{{ judul }}</h1>
+<form method="post">
+  {% csrf_token %}
+  {{ form.as_p }}
+  <p>
+    <button type="submit" class="tombol">Simpan</button>
+    <a href="javascript:history.back()">Batal</a>
+  </p>
+</form>
+{% endblock %}
