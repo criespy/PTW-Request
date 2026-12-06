@@ -17,10 +17,28 @@
   <p>{{ form.email_pemohon.label_tag }} {{ form.email_pemohon }} {{ form.email_pemohon.errors }}</p>
   <p>{{ form.no_telepon_pemohon.label_tag }} {{ form.no_telepon_pemohon }} {{ form.no_telepon_pemohon.errors }}</p>
   <p id="baris-departemen">{{ form.departemen.label_tag }} {{ form.departemen }} {{ form.departemen.errors }}</p>
-  <p id="baris-perusahaan">{{ form.perusahaan.label_tag }} {{ form.perusahaan }} {{ form.perusahaan.errors }}</p>
+  <p id="baris-perusahaan">
+    <label for="id_perusahaan">Nama Perusahaan / Penyedia Jasa:</label>
+    <input type="text" name="perusahaan" id="id_perusahaan" list="daftar-perusahaan"
+      value="{{ form.data.perusahaan|default:'' }}"
+      placeholder="Pilih dari daftar atau ketik nama baru">
+    <datalist id="daftar-perusahaan">
+      {% for p in daftar_perusahaan %}<option value="{{ p.nama_perusahaan }}">{% endfor %}
+    </datalist>
+    {{ form.perusahaan.errors }}
+  </p>
 
   <h2>Pemberi Kerja</h2>
-  <p>{{ form.nama_pemberi_kerja.label_tag }} {{ form.nama_pemberi_kerja }} {{ form.nama_pemberi_kerja.errors }}</p>
+  <p>
+    <label for="cari-pemberi-kerja">Nama Pemberi Kerja:</label>
+    <input type="text" id="cari-pemberi-kerja" name="cari_pemberi_kerja" autocomplete="off"
+      value="{{ form.data.cari_pemberi_kerja|default:'' }}"
+      placeholder="Ketik minimal 3 huruf nama, lalu pilih dari hasil pencarian">
+    <input type="hidden" name="pemberi_kerja_karyawan" id="id_pemberi_kerja_karyawan"
+      value="{{ form.pemberi_kerja_karyawan.value|default:'' }}">
+    <span id="hasil-cari-pemberi-kerja"></span>
+    {{ form.pemberi_kerja_karyawan.errors }}
+  </p>
   <p>{{ form.email_pemberi_kerja.label_tag }} {{ form.email_pemberi_kerja }} {{ form.email_pemberi_kerja.errors }}</p>
 
   <h2>Area dan Waktu</h2>
@@ -55,23 +73,34 @@
       </p>
     {% endfor %}
   </div>
-  <p>{{ form.uraian_pekerjaan.label_tag }} {{ form.uraian_pekerjaan }} {{ form.uraian_pekerjaan.errors }}</p>
 
   <h2>Persyaratan Kondisi dan Peralatan</h2>
   <p>Jawab setiap item untuk kategori yang dipilih (Ya / Tidak + keterangan).</p>
-  {% for item in daftar_checklist %}
-    <p class="item-checklist" data-jenis="{{ item.jenis_pekerjaan_id|default:'' }}" style="display:none">
-      <strong>{{ item.teks_item }}</strong>
-      {% if item.jenis_pekerjaan %} <span class="lencana">{{ item.jenis_pekerjaan.nama_jenis }}</span>{% endif %}
-      {% if item.wajib %} <span class="lencana">Wajib</span>{% endif %}<br>
-      <label><input type="radio" name="checklist_{{ item.pk }}" value="ya"> Ya</label>
-      <label><input type="radio" name="checklist_{{ item.pk }}" value="tidak"> Tidak</label>
-      <input type="text" name="keterangan_{{ item.pk }}" placeholder="Keterangan">
-    </p>
-  {% endfor %}
+  <div id="kelompok-checklist">
+    {% for jenis, items in kelompok_checklist %}
+      <div class="kelompok-checklist" data-jenis="{{ jenis.pk|default:'' }}" style="display:none">
+        <h3>{% if jenis %}{{ jenis.nama_jenis }}{% else %}Umum{% endif %}</h3>
+        {% for item in items %}
+          <p class="item-checklist">
+            <strong>{{ item.teks_item }}</strong>
+            {% if item.wajib %} <span class="lencana">Wajib</span>{% endif %}<br>
+            <label><input type="radio" name="checklist_{{ item.pk }}" value="ya"> Ya</label>
+            <label><input type="radio" name="checklist_{{ item.pk }}" value="tidak"> Tidak</label>
+            <input type="text" name="keterangan_{{ item.pk }}" placeholder="Keterangan">
+          </p>
+        {% endfor %}
+      </div>
+    {% endfor %}
+  </div>
 
   <h2>APD yang Disediakan</h2>
   <p>{{ form.apd }} {{ form.apd.errors }}</p>
+  <p id="baris-apd-lainnya" style="display:none">
+    <label for="id_apd_lainnya_teks">APD Lainnya:</label>
+    <input type="text" name="apd_lainnya_teks" id="id_apd_lainnya_teks" maxlength="150"
+      value="{{ form.data.apd_lainnya_teks|default:'' }}" placeholder="Tulis APD lainnya">
+    {{ form.apd_lainnya_teks.errors }}
+  </p>
 
   <p><button type="submit" class="tombol">Ajukan Permit</button></p>
 </form>
@@ -106,6 +135,46 @@
   });
   aturKategori();
 
+  // --- Pemberi Kerja: cari dari Karyawan, tampil hanya setelah 3 huruf.
+  var cariPK = document.getElementById("cari-pemberi-kerja");
+  var idPK = document.getElementById("id_pemberi_kerja_karyawan");
+  var emailPK = document.getElementById("id_email_pemberi_kerja");
+  var hasilPK = document.getElementById("hasil-cari-pemberi-kerja");
+  var tundaCari = null;
+  function pilihKaryawan(k) {
+    idPK.value = k.id;
+    cariPK.value = k.nama;
+    emailPK.value = k.email;
+    hasilPK.innerHTML = "";
+  }
+  cariPK.addEventListener("input", function () {
+    idPK.value = "";
+    emailPK.value = "";
+    var q = cariPK.value.trim();
+    hasilPK.innerHTML = "";
+    if (q.length < 3) return;
+    clearTimeout(tundaCari);
+    tundaCari = setTimeout(function () {
+      fetch("{% url 'cari-karyawan' %}?q=" + encodeURIComponent(q))
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          hasilPK.innerHTML = "";
+          data.hasil.forEach(function (k) {
+            var tombol = document.createElement("button");
+            tombol.type = "button";
+            tombol.textContent = k.nama + " (" + k.email + ")";
+            tombol.addEventListener("click", function () { pilihKaryawan(k); });
+            hasilPK.appendChild(tombol);
+          });
+          if (!data.hasil.length) hasilPK.textContent = "Tidak ada Karyawan yang cocok.";
+        });
+    }, 300);
+  });
+
+  // --- Kategori Pekerjaan: uraian + checklist, kelompok checklist
+  //     tampil dalam urutan kategori dicentang.
+  var wadahChecklist = document.getElementById("kelompok-checklist");
+  var urutanCentang = [];
   function jenisTerpilih() {
     var hasil = [];
     document.querySelectorAll('input[name="jenis_pekerjaan"]:checked').forEach(function (c) {
@@ -115,18 +184,51 @@
   }
   function aturJenis() {
     var terpilih = jenisTerpilih();
+    // Catat urutan centang: yang baru dicentang ditambahkan di akhir.
+    terpilih.forEach(function (v) {
+      if (urutanCentang.indexOf(v) < 0) urutanCentang.push(v);
+    });
+    urutanCentang = urutanCentang.filter(function (v) {
+      return terpilih.indexOf(v) >= 0;
+    });
     document.querySelectorAll(".uraian-jenis").forEach(function (el) {
       el.style.display = terpilih.indexOf(el.getAttribute("data-jenis")) >= 0 ? "" : "none";
     });
-    document.querySelectorAll(".item-checklist").forEach(function (el) {
+    var kelompok = Array.prototype.slice.call(
+      wadahChecklist.querySelectorAll(".kelompok-checklist")
+    );
+    // Kelompok umum (tanpa kategori) selalu paling dulu dan selalu tampil.
+    var umum = kelompok.filter(function (el) { return !el.getAttribute("data-jenis"); });
+    var perKategori = kelompok.filter(function (el) { return el.getAttribute("data-jenis"); });
+    perKategori.sort(function (a, b) {
+      return urutanCentang.indexOf(a.getAttribute("data-jenis"))
+        - urutanCentang.indexOf(b.getAttribute("data-jenis"));
+    });
+    umum.concat(perKategori).forEach(function (el) {
       var j = el.getAttribute("data-jenis");
       el.style.display = (!j || terpilih.indexOf(j) >= 0) ? "" : "none";
+      wadahChecklist.appendChild(el);
     });
   }
   document.querySelectorAll('input[name="jenis_pekerjaan"]').forEach(function (c) {
     c.addEventListener("change", aturJenis);
   });
   aturJenis();
+
+  // --- APD Lainnya: kolom teks muncul bila APD Lainnya dicentang.
+  var idLainnya = "{{ apd_lainnya_id }}";
+  var barisLainnya = document.getElementById("baris-apd-lainnya");
+  function aturApdLainnya() {
+    var aktif = false;
+    document.querySelectorAll('input[name="apd"]:checked').forEach(function (c) {
+      if (idLainnya && c.value === idLainnya) aktif = true;
+    });
+    barisLainnya.style.display = aktif ? "" : "none";
+  }
+  document.querySelectorAll('input[name="apd"]').forEach(function (c) {
+    c.addEventListener("change", aturApdLainnya);
+  });
+  aturApdLainnya();
 
   function lencanaDirektur() {
     var mulai = document.getElementById("id_tanggal_mulai").value;

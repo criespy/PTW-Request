@@ -14,15 +14,24 @@ oleh pemindai email tidak pernah dapat menyetujui atau menolak
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views import View
 
-from data_master.models import Apd, ItemChecklist, ItemChecklistPenutupan, Karyawan
+from data_master.models import (
+    Apd,
+    ItemChecklist,
+    ItemChecklistPenutupan,
+    JenisPekerjaan,
+    Karyawan,
+    Perusahaan,
+)
 from permohonan.alur_kerja import (
     _rapikan_email,
     ajukan_penutupan,
     ajukan_permohonan,
+    apd_lainnya,
     setujui_penutupan,
     setujui_permohonan,
     tolak_penutupan,
@@ -39,16 +48,88 @@ def _base_url(request):
     return request.build_absolute_uri("/").rstrip("/")
 
 
-def _konteks_formulir():
+def _kelompok_checklist_utama():
+    """Checklist dikelompokkan per kategori dalam urutan master.
+
+    Dipakai saat formulir pertama dibuka (belum ada kategori yang
+    dicentang); setelah dicentang, urutan kelompok mengikuti urutan
+    centang lewat ``FormulirPengajuan.kelompok_checklist()`` dan JS.
+    """
+    kelompok = []
+    umum = list(
+        ItemChecklist.objects.filter(
+            aktif=True, jenis_pekerjaan__isnull=True
+        ).order_by("urutan", "kode_item")
+    )
+    if umum:
+        kelompok.append((None, umum))
+    for jenis in JenisPekerjaan.objects.filter(aktif=True).order_by(
+        "urutan", "nama_jenis"
+    ):
+        item = list(
+            ItemChecklist.objects.filter(
+                aktif=True, jenis_pekerjaan=jenis
+            ).order_by("urutan", "kode_item")
+        )
+        if item:
+            kelompok.append((jenis, item))
+    return kelompok
+
+
+def _konteks_formulir(form=None):
     """Data master untuk template formulir (dibaca saat dibuka)."""
+    lainnya = apd_lainnya()
+    kelompok = (
+        form.kelompok_checklist()
+        if form is not None and form.is_bound
+        else _kelompok_checklist_utama()
+    )
     return {
         "daftar_checklist": ItemChecklist.objects.filter(
             aktif=True
         ).select_related("jenis_pekerjaan"),
+        "kelompok_checklist": kelompok,
         "daftar_apd": Apd.objects.filter(aktif=True).select_related(
             "jenis_pekerjaan"
         ),
+        "daftar_perusahaan": Perusahaan.objects.filter(
+            aktif=True
+        ).order_by("nama_perusahaan"),
+        "apd_lainnya_id": lainnya.pk if lainnya is not None else "",
     }
+
+
+class CariKaryawanView(View):
+    """Pencarian Pemberi Kerja untuk formulir pengajuan (tanpa login).
+
+    Tidak menampilkan nama apa pun sebelum minimal 3 huruf diketik —
+    pencarian sisi server, nama cocok sebagian (tanpa memperhatikan
+    huruf besar/kecil), hanya Karyawan aktif, maksimal 10 hasil.
+    """
+
+    def get(self, request):
+        cari = (request.GET.get("q") or "").strip()
+        if len(cari) < 3:
+            return JsonResponse({"hasil": []})
+        hasil = (
+            Karyawan.objects.filter(
+                aktif=True, nama_karyawan__icontains=cari
+            )
+            .order_by("nama_karyawan")[:10]
+            .values("pk", "nama_karyawan", "email")
+        )
+        return JsonResponse(
+            {
+                "hasil": [
+                    {
+                        "id": baris["pk"],
+                        "nama": baris["nama_karyawan"],
+                        "email": baris["email"],
+                    }
+                    for baris in hasil
+                ]
+            }
+        )
 
 
 class AjukanView(View):
@@ -57,15 +138,16 @@ class AjukanView(View):
     template_name = "permohonan/ajukan.html"
 
     def get(self, request):
-        konteks = {"form": FormulirPengajuan()}
-        konteks.update(_konteks_formulir())
+        form = FormulirPengajuan()
+        konteks = {"form": form}
+        konteks.update(_konteks_formulir(form))
         return render(request, self.template_name, konteks)
 
     def post(self, request):
         form = FormulirPengajuan(request.POST)
         if not form.is_valid():
             konteks = {"form": form}
-            konteks.update(_konteks_formulir())
+            konteks.update(_konteks_formulir(form))
             return render(request, self.template_name, konteks)
         try:
             permohonan = ajukan_permohonan(
@@ -74,7 +156,7 @@ class AjukanView(View):
         except ValidationError as exc:
             form.add_error(None, exc)
             konteks = {"form": form}
-            konteks.update(_konteks_formulir())
+            konteks.update(_konteks_formulir(form))
             return render(request, self.template_name, konteks)
         return redirect("pengajuan-selesai", nomor=permohonan.nomor_izin)
 

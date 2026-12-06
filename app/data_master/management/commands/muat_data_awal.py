@@ -37,6 +37,7 @@ ITEM_PENUTUPAN_AWAL = [
 
 PENGATURAN_AWAL = [
     ("jam_batas_direktur", "17:00", "Selesai setelah jam ini memicu persetujuan Direktur"),
+    ("format_jam_24", "true", "Format jam 24 jam: true = 24 jam (contoh 17:00); false = 12 jam (05:00 PM)"),
     ("kode_departemen_hse", "HSE", "Kode departemen yang anggotanya boleh menyetujui tingkat HSE"),
     ("maks_hari_berlaku", "7", "Batas masa berlaku izin dalam hari kalender"),
     ("email_admin", "aries@expertpath.id", "Administrator pertama — penerima peringatan konfigurasi"),

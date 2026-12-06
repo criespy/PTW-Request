@@ -35,7 +35,7 @@
   <tr><th>Pemohon</th><td>{{ izin.nama_pemohon }} ({{ izin.email_pemohon }}){% if izin.no_telepon_pemohon %} · {{ izin.no_telepon_pemohon }}{% endif %}</td></tr>
   <tr><th>Pemberi Kerja</th><td>{{ izin.nama_pemberi_kerja }} ({{ izin.email_pemberi_kerja }})</td></tr>
   <tr><th>Area</th><td>{{ izin.nama_gedung_snapshot }} — {{ izin.nama_area_snapshot }}</td></tr>
-  <tr><th>Masa Berlaku</th><td>{{ izin.tanggal_mulai }} s.d. {{ izin.tanggal_selesai }}, {{ izin.jam_mulai }}–{{ izin.jam_selesai }}</td></tr>
+  <tr><th>Masa Berlaku</th><td>{{ izin.tanggal_mulai }} s.d. {{ izin.tanggal_selesai }}, {{ izin.jam_mulai_teks }}–{{ izin.jam_selesai_teks }}</td></tr>
   <tr><th>Diajukan Pada</th><td>{{ izin.diajukan_pada|date:"d M Y H:i" }}</td></tr>
   {% if izin.diterbitkan_pada %}<tr><th>Diterbitkan Pada</th><td>{{ izin.diterbitkan_pada|date:"d M Y H:i" }}</td></tr>{% endif %}
   {% if izin.status == "REJECTED" %}<tr><th>Alasan Penolakan</th><td>{{ izin.alasan_penolakan }}</td></tr>{% endif %}
@@ -71,7 +71,7 @@
 <table>
   <tr><th>Status Penutupan</th><td>{{ penutupan.get_status_penutupan_display }}</td></tr>
   <tr><th>Diajukan Oleh</th><td>{{ penutupan.nama_pengaju_snapshot }} ({{ penutupan.email_pengaju_snapshot }}) pada {{ penutupan.diajukan_pada|date:"d M Y H:i" }}</td></tr>
-  <tr><th>Pekerjaan Selesai</th><td>{{ penutupan.tanggal_selesai_aktual }} {{ penutupan.jam_selesai_aktual|default:"" }}</td></tr>
+  <tr><th>Pekerjaan Selesai</th><td>{{ penutupan.tanggal_selesai_aktual }} {{ penutupan.jam_selesai_aktual_teks }}</td></tr>
   <tr><th>Insiden</th><td>{% if penutupan.ada_insiden %}Ada — {{ penutupan.uraian_insiden }}{% else %}Tidak ada{% endif %}</td></tr>
   {% if penutupan.catatan_penutupan %}<tr><th>Catatan</th><td>{{ penutupan.catatan_penutupan }}</td></tr>{% endif %}
 </table>

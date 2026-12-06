@@ -22,6 +22,7 @@ from data_master.models import (
 )
 from permohonan.alur_kerja import (
     _rapikan_email,
+    apd_lainnya,
     perlu_persetujuan_direktur,
     validasi_jadwal,
 )
@@ -48,16 +49,32 @@ class FormulirPengajuan(forms.Form):
         label="Departemen Pemohon",
         help_text="Wajib untuk pemohon Internal.",
     )
-    perusahaan = forms.ModelChoiceField(
-        queryset=Perusahaan.objects.filter(aktif=True),
+    perusahaan = forms.CharField(
+        max_length=150,
         required=False,
+        widget=forms.TextInput(
+            attrs={
+                "list": "daftar-perusahaan",
+                "placeholder": "Pilih dari daftar atau ketik nama baru",
+            }
+        ),
         label="Nama Perusahaan / Penyedia Jasa",
-        help_text="Wajib untuk pemohon Eksternal.",
+        help_text="Wajib untuk pemohon Eksternal. Pilih perusahaan yang "
+        "sudah terdaftar, atau ketik nama baru — perusahaan baru akan "
+        "didaftarkan saat pengajuan disimpan.",
     )
-    nama_pemberi_kerja = forms.CharField(
-        max_length=150, label="Nama Pemberi Kerja"
+    pemberi_kerja_karyawan = forms.ModelChoiceField(
+        queryset=Karyawan.objects.filter(aktif=True),
+        label="Nama Pemberi Kerja",
+        help_text="Ketik minimal 3 huruf nama, lalu pilih dari hasil "
+        "pencarian. Nama yang diketik tanpa dipilih tidak diterima.",
     )
-    email_pemberi_kerja = forms.EmailField(label="Email Pemberi Kerja")
+    email_pemberi_kerja = forms.EmailField(
+        required=False,
+        widget=forms.EmailInput(attrs={"readonly": True}),
+        label="Email Pemberi Kerja",
+        help_text="Terisi otomatis dari email Karyawan yang dipilih.",
+    )
     gedung = forms.ModelChoiceField(
         queryset=Gedung.objects.filter(aktif=True), label="Gedung"
     )
@@ -93,23 +110,17 @@ class FormulirPengajuan(forms.Form):
         label="Kategori Pekerjaan",
         help_text="Pilih satu atau lebih dari data master.",
     )
-    uraian_pekerjaan = forms.CharField(
-        widget=forms.Textarea(
-            attrs={
-                "rows": 3,
-                "placeholder": "Uraian pekerjaan untuk kategori yang dipilih",
-            }
-        ),
-        required=False,
-        label="Uraian Pekerjaan",
-        help_text="Bila lebih dari satu kategori dipilih, isi uraian "
-        "per kategori pada kolom yang muncul.",
-    )
     apd = forms.ModelMultipleChoiceField(
         queryset=Apd.objects.filter(aktif=True),
         widget=forms.CheckboxSelectMultiple,
         required=False,
         label="APD yang Disediakan",
+    )
+    apd_lainnya_teks = forms.CharField(
+        max_length=150,
+        required=False,
+        label="APD Lainnya",
+        help_text="Wajib diisi bila APD Lainnya dipilih.",
     )
 
     def __init__(self, *args, **kwargs):
@@ -131,11 +142,108 @@ class FormulirPengajuan(forms.Form):
             models_Q_jenis(jenis_terpilih)
         ).order_by("urutan", "kode_item")
 
+    def urutan_jenis_dipilih(self):
+        """Kategori yang dicentang, dalam urutan dicentang pengguna.
+
+        Diambil dari urutan pengiriman ``jenis_pekerjaan`` (POST),
+        bukan dari urutan master — urutan centang inilah yang dipakai
+        pengelompokan checklist. Bila formulir belum terikat, urutan
+        master yang dipakai.
+        """
+        pks = []
+        mentah_list = self.data.getlist("jenis_pekerjaan") if hasattr(
+            self.data, "getlist"
+        ) else self.data.get("jenis_pekerjaan")
+        if isinstance(mentah_list, str):
+            mentah_list = [mentah_list]
+        for mentah in mentah_list or []:
+            try:
+                pk = int(mentah)
+            except (TypeError, ValueError):
+                continue
+            if pk not in pks:
+                pks.append(pk)
+        if not pks:
+            return list(self.cleaned_data.get("jenis_pekerjaan") or [])
+        urutan = {pk: i for i, pk in enumerate(pks)}
+        jenis = list(
+            JenisPekerjaan.objects.filter(pk__in=pks, aktif=True)
+        )
+        jenis.sort(key=lambda j: urutan.get(j.pk, len(urutan)))
+        return jenis
+
+    def kelompok_checklist(self):
+        """Checklist dikelompokkan per kategori: [(jenis|None, [item])].
+
+        Kelompok umum (tanpa kategori) paling dulu, lalu tiap kategori
+        yang dicentang dalam urutan dicentang — semua item kategori
+        pertama tampil dulu, baru kategori berikutnya. Dipakai template
+        dan divalidasi per kategori di ``clean()``.
+        """
+        kelompok = []
+        umum = list(
+            ItemChecklist.objects.filter(
+                aktif=True, jenis_pekerjaan__isnull=True
+            ).order_by("urutan", "kode_item")
+        )
+        if umum:
+            kelompok.append((None, umum))
+        for jenis in self.urutan_jenis_dipilih():
+            item = list(
+                ItemChecklist.objects.filter(
+                    aktif=True, jenis_pekerjaan=jenis
+                ).order_by("urutan", "kode_item")
+            )
+            if item:
+                kelompok.append((jenis, item))
+        return kelompok
+
     def clean_email_pemohon(self):
         return _rapikan_email(self.cleaned_data["email_pemohon"])
 
     def clean_email_pemberi_kerja(self):
-        return _rapikan_email(self.cleaned_data["email_pemberi_kerja"])
+        # Nilai dari browser selalu diabaikan — clean() mengisinya dari
+        # Karyawan yang dipilih (lihat butir 3).
+        return _rapikan_email(self.cleaned_data.get("email_pemberi_kerja") or "")
+
+    def _selesaikan_perusahaan(self, data):
+        """Selesaikan field perusahaan (kombinasi pilih / ketik baru).
+
+        Mengembalikan perusahaan yang dipakai, atau None bila nama baru
+        yang akan didaftarkan saat pengajuan disimpan
+        (``data["perusahaan_baru"]``).
+        """
+        mentah = (data.get("perusahaan") or "").strip()
+        if data.get("kategori_pemohon") != KategoriPemohon.EXTERNAL:
+            data["perusahaan"] = None
+            data["perusahaan_baru"] = ""
+            return None
+        if not mentah:
+            self.add_error(
+                "perusahaan",
+                "Nama perusahaan wajib diisi untuk pemohon Eksternal.",
+            )
+            return None
+        if mentah.isdigit():
+            cocok = Perusahaan.objects.filter(
+                pk=int(mentah), aktif=True
+            ).first()
+            if cocok is not None:
+                data["perusahaan"] = cocok
+                data["perusahaan_baru"] = ""
+                return cocok
+        cocok = (
+            Perusahaan.objects.filter(nama_perusahaan__iexact=mentah)
+            .order_by("-aktif", "nama_perusahaan")
+            .first()
+        )
+        if cocok is not None:
+            data["perusahaan"] = cocok
+            data["perusahaan_baru"] = ""
+            return cocok
+        data["perusahaan"] = None
+        data["perusahaan_baru"] = mentah
+        return None
 
     def clean(self):
         data = super().clean()
@@ -145,11 +253,21 @@ class FormulirPengajuan(forms.Form):
             self.add_error(
                 "departemen", "Departemen wajib diisi untuk pemohon Internal."
             )
-        if kategori == KategoriPemohon.EXTERNAL and not data.get("perusahaan"):
-            self.add_error(
-                "perusahaan",
-                "Nama perusahaan wajib diisi untuk pemohon Eksternal.",
-            )
+        self._selesaikan_perusahaan(data)
+        # --- Pemberi Kerja harus Karyawan yang dipilih dari pencarian;
+        #     email selalu diambil dari Karyawan itu, bukan dari browser.
+        karyawan_pk = data.get("pemberi_kerja_karyawan")
+        if karyawan_pk is None:
+            if "pemberi_kerja_karyawan" not in self.errors:
+                self.add_error(
+                    "pemberi_kerja_karyawan",
+                    "Pilih Pemberi Kerja dari hasil pencarian (ketik minimal "
+                    "3 huruf nama). Nama yang diketik tanpa dipilih tidak "
+                    "diterima.",
+                )
+        else:
+            data["nama_pemberi_kerja"] = karyawan_pk.nama_karyawan
+            data["email_pemberi_kerja"] = _rapikan_email(karyawan_pk.email)
         # --- penjaga persetujuan diri sendiri (Rencana §4).
         if data.get("email_pemberi_kerja") and data.get("email_pemohon"):
             if data["email_pemberi_kerja"] == data["email_pemohon"]:
@@ -187,14 +305,14 @@ class FormulirPengajuan(forms.Form):
                 )
         data["nama_pekerja"] = nama_pekerja
         # --- uraian per kategori (kolom uraian_<pk> dari template).
+        #     Tidak ada lagi uraian umum — tiap kategori wajib punya
+        #     uraiannya sendiri.
         uraian_per_jenis = {}
         for jenis in data.get("jenis_pekerjaan") or []:
             teks = (self.data.get(f"uraian_{jenis.pk}") or "").strip()
             if not teks:
-                teks = (data.get("uraian_pekerjaan") or "").strip()
-            if not teks:
                 self.add_error(
-                    "uraian_pekerjaan",
+                    None,
                     f"Uraian pekerjaan untuk {jenis.nama_jenis} wajib diisi.",
                 )
             uraian_per_jenis[str(jenis.pk)] = teks
@@ -213,6 +331,18 @@ class FormulirPengajuan(forms.Form):
             elif nilai in ("ya", "tidak"):
                 jawaban[item.pk] = (nilai, keterangan)
         data["jawaban_checklist"] = jawaban
+        # --- APD Lainnya: bila dipilih, teksnya wajib diisi.
+        lainnya = apd_lainnya()
+        teks_lainnya = (data.get("apd_lainnya_teks") or "").strip()
+        if lainnya is not None and lainnya in (data.get("apd") or []):
+            if not teks_lainnya:
+                self.add_error(
+                    "apd_lainnya_teks",
+                    "Isi APD Lainnya bila APD Lainnya dipilih.",
+                )
+            data["apd_lainnya"] = teks_lainnya
+        else:
+            data["apd_lainnya"] = ""
         # --- penanda Direktur, dinilai server saat pengajuan.
         if (
             data.get("tanggal_mulai")
@@ -226,14 +356,11 @@ class FormulirPengajuan(forms.Form):
             )
             data["perlu_persetujuan_direktur"] = perlu
             data["alasan_memerlukan_direktur"] = alasan
-        # --- tautkan pemohon / pemberi kerja ke Karyawan bila ada.
+        # --- tautkan pemohon ke Karyawan bila ada. Pemberi Kerja
+        #     sudah tertaut lewat pemberi_kerja_karyawan di atas.
         if data.get("email_pemohon"):
             data["pemohon_karyawan"] = Karyawan.objects.filter(
                 email=data["email_pemohon"], aktif=True
-            ).first()
-        if data.get("email_pemberi_kerja"):
-            data["pemberi_kerja_karyawan"] = Karyawan.objects.filter(
-                email=data["email_pemberi_kerja"], aktif=True
             ).first()
         return data
 

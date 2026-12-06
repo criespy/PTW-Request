@@ -299,6 +299,20 @@ class PermohonanIzinKerja(models.Model):
         return f"{self.nomor_izin} — {self.nama_pemohon}"
 
     @property
+    def jam_mulai_teks(self):
+        """Jam Mulai sesuai pengaturan format jam (24 jam bawaan)."""
+        from permohonan.format_jam import format_jam
+
+        return format_jam(self.jam_mulai)
+
+    @property
+    def jam_selesai_teks(self):
+        """Jam Selesai sesuai pengaturan format jam (24 jam bawaan)."""
+        from permohonan.format_jam import format_jam
+
+        return format_jam(self.jam_selesai)
+
+    @property
     def penutupan_terakhir(self):
         """Formulir Penutupan terakhir yang diajukan untuk izin ini."""
         return self.daftar_penutupan.order_by("-diajukan_pada").first()
@@ -664,6 +678,13 @@ class PermohonanPenutupan(models.Model):
                 name="ck_uraian_insiden_wajib",
             )
         ]
+
+    @property
+    def jam_selesai_aktual_teks(self):
+        """Jam Selesai Aktual sesuai pengaturan format jam."""
+        from permohonan.format_jam import format_jam
+
+        return format_jam(self.jam_selesai_aktual)
 
     def __str__(self):
         return f"Penutupan {self.permohonan.nomor_izin}"

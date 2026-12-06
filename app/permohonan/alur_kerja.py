@@ -15,7 +15,7 @@ from django.conf import settings
 from django.core import signing
 from django.core.exceptions import ValidationError
 from django.core.mail import EmailMessage, send_mail
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.urls import reverse
 from django.utils import timezone
 
@@ -28,7 +28,9 @@ from data_master.models import (
     JenisPekerjaan,
     Karyawan,
     PenyetujuArea,
+    Perusahaan,
 )
+from permohonan.format_jam import format_jam
 from permohonan.models import (
     DasarKelayakan,
     KategoriPemohon,
@@ -70,6 +72,53 @@ STATUS_TINGKAT = {
 MASA_BERLAKU_TOKEN_HARI = 30
 
 GARAM_TOKEN = "persetujuan-ptw"
+
+
+def apd_lainnya():
+    """APD "Lainnya" — baris master bernama Others / Other / Lainnya.
+
+    Dipakai formulir pengajuan (teks bebas) dan penyimpanan snapshot.
+    Mengembalikan None bila master belum punya baris semacam itu.
+    """
+    from django.db.models import Q
+
+    return (
+        Apd.objects.filter(aktif=True)
+        .filter(
+            Q(nama_apd__iexact="others")
+            | Q(nama_apd__iexact="other")
+            | Q(nama_apd__iexact="lainnya")
+        )
+        .order_by("urutan", "nama_apd")
+        .first()
+    )
+
+
+def _dapatkan_atau_buat_perusahaan(nama):
+    """Cari perusahaan berdasarkan nama (tanpa memperhatikan huruf
+    besar/kecil); bila belum ada, daftarkan sebagai perusahaan baru.
+
+    Kode dibuat berurutan (PRSH-001, PRSH-002, ...) — sama polanya
+    dengan kode master lain yang dibuat server. Tidak pernah membuat
+    duplikat untuk nama yang sama.
+    """
+    nama = (nama or "").strip()
+    ada = (
+        Perusahaan.objects.filter(nama_perusahaan__iexact=nama)
+        .order_by("-aktif", "nama_perusahaan")
+        .first()
+    )
+    if ada is not None:
+        return ada
+    nomor = Perusahaan.objects.count() + 1
+    while True:
+        kode = f"PRSH-{nomor:03d}"
+        try:
+            return Perusahaan.objects.create(
+                kode_perusahaan=kode, nama_perusahaan=nama
+            )
+        except IntegrityError:
+            nomor += 1
 
 
 # ------------------------------------------------------------------ nomor
@@ -406,7 +455,8 @@ def kirim_email_tahap(permohonan, tingkat, base_url=""):
             f"Permit {permohonan.nomor_izin} ({permohonan.nama_pemohon}, "
             f"{permohonan.nama_area_snapshot}, "
             f"{permohonan.tanggal_mulai} s.d. {permohonan.tanggal_selesai} "
-            f"{permohonan.jam_mulai}–{permohonan.jam_selesai}) "
+            f"{format_jam(permohonan.jam_mulai)}–"
+            f"{format_jam(permohonan.jam_selesai)}) "
             f"menunggu persetujuan Anda sebagai "
             f"{baris.get_tingkat_display()}.\n\n"
         )
@@ -486,6 +536,16 @@ def ajukan_permohonan(data, base_url=""):
         )
     if data["area"].gedung_id != data["gedung"].pk:
         raise ValidationError("Area yang dipilih bukan bagian dari Gedung ini.")
+    # --- perusahaan eksternal: baru diketik didaftarkan di sini, di
+    #     dalam transaksi yang sama dengan pembuatan permit.
+    perusahaan = data.get("perusahaan")
+    if data["kategori_pemohon"] == KategoriPemohon.EXTERNAL:
+        if perusahaan is None:
+            nama_baru = (data.get("perusahaan_baru") or "").strip()
+            if not nama_baru:
+                raise ValidationError(
+                    "Nama perusahaan wajib diisi untuk pemohon Eksternal."
+                )
     if len(data["nama_pekerja"]) != data["jumlah_pekerja"]:
         raise ValidationError(
             "Jumlah nama pekerja harus sama dengan jumlah pekerja."
@@ -496,6 +556,10 @@ def ajukan_permohonan(data, base_url=""):
 
     with transaction.atomic():
         nomor = terbitkan_nomor_permit(data["kategori_pemohon"], hari_ini)
+        if perusahaan is None and data.get("perusahaan_baru"):
+            perusahaan = _dapatkan_atau_buat_perusahaan(
+                data["perusahaan_baru"]
+            )
         permohonan = PermohonanIzinKerja.objects.create(
             nomor_izin=nomor,
             kategori_pemohon=data["kategori_pemohon"],
@@ -509,11 +573,9 @@ def ajukan_permohonan(data, base_url=""):
                 if data.get("departemen")
                 else ""
             ),
-            perusahaan=data.get("perusahaan"),
+            perusahaan=perusahaan,
             nama_perusahaan_snapshot=(
-                data["perusahaan"].nama_perusahaan
-                if data.get("perusahaan")
-                else ""
+                perusahaan.nama_perusahaan if perusahaan else ""
             ),
             pemberi_kerja_karyawan=data.get("pemberi_kerja_karyawan"),
             nama_pemberi_kerja=data["nama_pemberi_kerja"],
@@ -541,7 +603,21 @@ def ajukan_permohonan(data, base_url=""):
                 nama_jenis_snapshot=jenis.nama_jenis,
                 uraian_pekerjaan=data["uraian_per_jenis"].get(str(jenis.pk), ""),
             )
+        lainnya = apd_lainnya()
         for apd in data.get("apd", []):
+            if lainnya is not None and apd.pk == lainnya.pk:
+                teks_lainnya = (data.get("apd_lainnya") or "").strip()
+                if not teks_lainnya:
+                    raise ValidationError(
+                        "APD Lainnya wajib diisi teksnya bila dipilih."
+                    )
+                PermohonanApd.objects.create(
+                    permohonan=permohonan,
+                    apd=apd,
+                    nama_apd_snapshot=f"Lainnya: {teks_lainnya}",
+                    keterangan="APD lainnya",
+                )
+                continue
             PermohonanApd.objects.create(
                 permohonan=permohonan, apd=apd, nama_apd_snapshot=apd.nama_apd
             )
@@ -811,8 +887,8 @@ def lanjutkan_alur(permohonan, karyawan, email, base_url=""):
         f"[PTW] Permit {permohonan.nomor_izin} disetujui",
         f"Permit {permohonan.nomor_izin} sudah disetujui dan diterbitkan. "
         f"Pekerjaan boleh dimulai {permohonan.tanggal_mulai} "
-        f"{permohonan.jam_mulai} sampai {permohonan.tanggal_selesai} "
-        f"{permohonan.jam_selesai}.\n"
+        f"{format_jam(permohonan.jam_mulai)} sampai {permohonan.tanggal_selesai} "
+        f"{format_jam(permohonan.jam_selesai)}.\n"
         "— Sistem Manajemen Permit, ExpertPath Indonesia\n",
     )
     return permohonan
@@ -1156,7 +1232,7 @@ def kirim_email_tahap_penutupan(penutupan, tingkat, base_url=""):
             f"menunggu persetujuan Anda sebagai "
             f"{baris.get_tingkat_display()}.\n\n"
             f"Pekerjaan selesai {penutupan.tanggal_selesai_aktual} "
-            f"{penutupan.jam_selesai_aktual or ''}.\n"
+            f"{format_jam(penutupan.jam_selesai_aktual)}.\n"
         )
         if penutupan.ada_insiden:
             isi += (

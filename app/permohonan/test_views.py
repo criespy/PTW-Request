@@ -45,8 +45,8 @@ class UjiViewPengajuan(TestCase):
             "no_telepon_pemohon": "0812",
             "departemen": str(self.m["dept_it"].pk),
             "perusahaan": "",
-            "nama_pemberi_kerja": "Budi",
-            "email_pemberi_kerja": "budi@expertpath.id",
+            "pemberi_kerja_karyawan": str(self.m["pemberi_kerja"].pk),
+            "email_pemberi_kerja": "palsu@contoh.id",
             "gedung": str(self.m["gedung"].pk),
             "area": str(self.m["area"].pk),
             "tanggal_mulai": mulai.isoformat(),
@@ -57,7 +57,6 @@ class UjiViewPengajuan(TestCase):
             "nama_pekerja": "Andi\nBeni",
             "jenis_pekerjaan": [str(self.m["jenis"].pk)],
             f"uraian_{self.m['jenis'].pk}": "Pengelasan pagar",
-            "uraian_pekerjaan": "",
             f"checklist_{item.pk}": "ya",
             f"keterangan_{item.pk}": "Sudah dicek.",
         }
@@ -72,6 +71,9 @@ class UjiViewPengajuan(TestCase):
         self.assertEqual(izin.status, "PENDING_USER_APPROVAL")
         self.assertEqual(izin.daftar_pekerja.count(), 2)
         self.assertEqual(izin.daftar_pekerjaan.count(), 1)
+        # Email Pemberi Kerja dari Karyawan, bukan dari nilai browser.
+        self.assertEqual(izin.email_pemberi_kerja, "budi@expertpath.id")
+        self.assertEqual(izin.nama_pemberi_kerja, "Budi")
         self.assertEqual(len(mail.outbox), 1)
 
     def test_pengajuan_backdated_ditolak_tanpa_baris(self):

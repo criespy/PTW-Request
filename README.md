@@ -28,6 +28,35 @@ email satu klik yang sama, di database baru yang bersih (fresh).
 Yang **belum** ada di Slice 1–3: (tidak ada — MVP selesai; LDAP
 masih tahap berikutnya, v1.1).
 
+## Perubahan Pengajuan Izin — yang baru di repo ini
+
+- **Perusahaan Eksternal bisa diketik** (`/ajukan/`): kolom perusahaan
+  adalah kombinasi dropdown + ketik — pilih dari daftar perusahaan
+  yang sudah terdaftar, atau ketik nama baru dan perusahaan itu
+  didaftarkan (`master_perusahaan`, kode `PRSH-001`, ...) saat
+  pengajuan disimpan. Nama yang sama (tanpa memperhatikan huruf
+  besar/kecil) tidak pernah diduplikasi.
+- **Pemberi Kerja dicari dari Karyawan** (`/ajukan/cari-karyawan/`):
+  ketik minimal 3 huruf nama, lalu pilih dari hasil pencarian sisi
+  server (hanya Karyawan aktif, maksimal 10 hasil). Nama yang diketik
+  tanpa dipilih tidak diterima. Email Pemberi Kerja terisi otomatis
+  dari email Karyawan yang dipilih (read-only) dan selalu diambil
+  dari data Karyawan di server — nilai dari browser diabaikan.
+- **Format jam 24 jam** (pengaturan `format_jam_24`, bawaan aktif):
+  Jam Mulai / Jam Selesai tampil 24 jam di detail permit, PDF, dan
+  email; matikan lewat Pengaturan Sistem (Konsol, superuser) untuk
+  tampilan 12 jam. Validasi jam tidak berubah.
+- **Tanpa uraian umum**: kolom Uraian Pekerjaan umum dihapus dari
+  formulir — uraian tetap wajib per Kategori Pekerjaan yang dipilih.
+  Kolom model tidak dihapus (tidak ada migrasi).
+- **Checklist per kategori berurutan**: bila lebih dari satu kategori
+  dicentang, semua item kategori pertama tampil dulu, baru kategori
+  berikutnya, dalam urutan kategori dicentang; tiap kelompok tetap
+  membawa judul kategorinya. Validasi jawaban tetap per kategori.
+- **APD Lainnya bisa diketik**: bila APD "Others" dipilih, kolom teks
+  muncul; teks tersimpan sebagai snapshot `Lainnya: <teks>` pada
+  daftar APD permit. Memilih Lainnya tanpa teks ditolak validasi.
+
 ## Slice 3 — yang baru di repo ini
 
 - **Dasbor Administrator (HSE) dengan data live** (`/konsol/`):
@@ -81,7 +110,7 @@ masih tahap berikutnya, v1.1).
   WeasyPrint ditambahkan ke `requirements.txt`; pustaka sistemnya
   (Pango, Cairo, HarfBuzz, GDK-Pixbuf, font DejaVu) dipasang di
   `Dockerfile`.
-- **Pengujian**: 110 uji (83 dari Slice 1–2 + 27 baru) — validasi
+- **Pengujian**: 134 uji (110 dari Slice 1–3 + 24 baru) — validasi
   penutupan, rantai penutupan, auto-skip, klik pertama menang,
   perlindungan satu klik, penolakan penutupan dan pengajuan ulang,
   hitungan dasbor dan saringan, PDF, dan tampilan penutupan.

@@ -7,6 +7,11 @@ from . import views
 urlpatterns = [
     path("ajukan/", views.AjukanView.as_view(), name="ajukan"),
     path(
+        "ajukan/cari-karyawan/",
+        views.CariKaryawanView.as_view(),
+        name="cari-karyawan",
+    ),
+    path(
         "ajukan/selesai/<path:nomor>/",
         views.PengajuanSelesaiView.as_view(),
         name="pengajuan-selesai",
