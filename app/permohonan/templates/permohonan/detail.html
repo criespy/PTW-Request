@@ -1,6 +1,7 @@
 {% extends "permohonan/dasar.html" %}
 {% block judul %}Detail Permit {{ izin.nomor_izin }}{% endblock %}
 {% block isi %}
+<p><a href="{{ tautan_kembali }}" class="tombol">← Kembali</a></p>
 <h1>Permit {{ izin.nomor_izin }}</h1>
 <table>
   <tr><th>Status</th><td><span class="lencana">{{ izin.get_status_display }}</span></td></tr>

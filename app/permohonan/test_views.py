@@ -74,7 +74,8 @@ class UjiViewPengajuan(TestCase):
         # Email Pemberi Kerja dari Karyawan, bukan dari nilai browser.
         self.assertEqual(izin.email_pemberi_kerja, "budi@expertpath.id")
         self.assertEqual(izin.nama_pemberi_kerja, "Budi")
-        self.assertEqual(len(mail.outbox), 1)
+        # Dua email: tahap Pemberi Kerja + pemberitahuan pemohon.
+        self.assertEqual(len(mail.outbox), 2)
 
     def test_pengajuan_backdated_ditolak_tanpa_baris(self):
         kemarin = timezone.localdate() - timedelta(days=1)

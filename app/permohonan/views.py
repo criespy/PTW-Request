@@ -194,7 +194,26 @@ class DetailIzinView(View):
             ),
             nomor_izin=nomor,
         )
-        return render(request, self.template_name, {"izin": permohonan})
+        return render(
+            request,
+            self.template_name,
+            {"izin": permohonan, "tautan_kembali": _tautan_kembali(request)},
+        )
+
+
+def _tautan_kembali(request):
+    """Tautan tombol Kembali di halaman detail permit.
+
+    Kembali ke halaman sebelumnya (mis. halaman persetujuan tempat
+    penyetuju mengeklik tautan) bila perujuknya masih di situs yang
+    sama; kalau tidak ada, kembali ke Konsol.
+    """
+    from urllib.parse import urlparse
+
+    perujuk = request.META.get("HTTP_REFERER", "")
+    if perujuk and urlparse(perujuk).netloc in ("", request.get_host()):
+        return perujuk
+    return reverse("beranda")
 
 
 class AjukanPenutupanView(View):

@@ -352,8 +352,9 @@ class UjiAlurPersetujuan(TestCase):
         izin = self._ajukan()
         self.assertEqual(izin.status, "PENDING_USER_APPROVAL")
         self.assertTrue(izin.nomor_izin.startswith("PTW/INT/"))
-        # Email tahap pertama sampai ke Pemberi Kerja.
-        self.assertEqual(len(mail.outbox), 1)
+        # Email tahap pertama sampai ke Pemberi Kerja, plus pemberitahuan
+        # pengajuan ke pemohon — keduanya dengan lampiran PDF.
+        self.assertEqual(len(mail.outbox), 2)
         self.assertIn("budi@expertpath.id", mail.outbox[0].to)
 
         izin = setujui_permohonan(

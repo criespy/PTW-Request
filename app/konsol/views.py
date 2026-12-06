@@ -32,8 +32,11 @@ from data_master.models import (
     PenyetujuArea,
 )
 from permohonan.alur_kerja import (
+    _tingkat_dari_status,
+    _tingkat_penutupan_dari_status,
     kirim_ulang_email_tahap,
     kirim_ulang_email_tahap_penutupan,
+    penerima_tingkat,
 )
 from permohonan.models import (
     LogAudit,
@@ -579,11 +582,21 @@ class KirimUlangEmailPenutupan(KonsolMixin, View):
                 f"{', '.join(terkirim)}.",
             )
         else:
-            messages.error(
-                request,
-                "Tidak ada email penutupan yang terkirim — periksa data "
-                "master penyetuju tingkat ini.",
+            tingkat = _tingkat_penutupan_dari_status(
+                penutupan.status_penutupan
             )
+            if not penerima_tingkat(penutupan.permohonan, tingkat):
+                messages.error(
+                    request,
+                    "Tidak ada penyetuju untuk tingkat ini — tetapkan "
+                    "penyetuju di data master, lalu klik Kirim Ulang lagi.",
+                )
+            else:
+                messages.error(
+                    request,
+                    "Tidak ada email penutupan yang terkirim — periksa "
+                    "Pengaturan Email / SMTP.",
+                )
         return redirect(
             "detail-izin", pk=penutupan.permohonan_id
         )
@@ -604,9 +617,17 @@ class KirimUlangEmail(KonsolMixin, View):
                 f"Email tahap dikirim ulang ke {', '.join(terkirim)}.",
             )
         else:
-            messages.error(
-                request,
-                "Tidak ada email yang terkirim — periksa data master "
-                "penyetuju tingkat ini.",
-            )
+            tingkat = _tingkat_dari_status(izin.status)
+            if not penerima_tingkat(izin, tingkat):
+                messages.error(
+                    request,
+                    "Tidak ada penyetuju untuk tingkat ini — tetapkan "
+                    "penyetuju di data master, lalu klik Kirim Ulang lagi.",
+                )
+            else:
+                messages.error(
+                    request,
+                    "Tidak ada email yang terkirim — periksa Pengaturan "
+                    "Email / SMTP.",
+                )
         return redirect("detail-izin", pk=pk)

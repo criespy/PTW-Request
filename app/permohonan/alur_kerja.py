@@ -9,12 +9,13 @@ Direktur bersyarat). Formulir Penutupan datang di Slice 3.
 """
 
 import hashlib
+import logging
 from datetime import date, time, timedelta
 
 from django.conf import settings
 from django.core import signing
 from django.core.exceptions import ValidationError
-from django.core.mail import EmailMessage, send_mail
+from django.core.mail import EmailMessage
 from django.db import IntegrityError, transaction
 from django.urls import reverse
 from django.utils import timezone
@@ -72,6 +73,8 @@ STATUS_TINGKAT = {
 MASA_BERLAKU_TOKEN_HARI = 30
 
 GARAM_TOKEN = "persetujuan-ptw"
+
+logger = logging.getLogger(__name__)
 
 
 def apd_lainnya():
@@ -392,12 +395,15 @@ def urai_tautan_persetujuan(token):
 
 
 # ------------------------------------------------------------------ email
-def _kirim_email(penerima, subjek, isi, base_url=""):
+def _kirim_email(penerima, subjek, isi, base_url="", lampiran=None):
     """Kirim satu email; backend diatur settings (konsol di dev).
 
     Bila SMTP dikonfigurasi di Pengaturan Email (Konsol Admin), pakai
     koneksi SMTP tersimpan itu — tanpa redeploy atau ubah .env. Bila
     belum dikonfigurasi, pakai backend bawaan settings seperti dulu.
+
+    ``lampiran`` bila ada berupa ``(nama_berkas, isi_bytes,
+    tipe_mime)`` dan dilampirkan pada email ini.
 
     Mengembalikan True bila terkirim, False bila gagal — kegagalan
     dicatat pemanggil, bukan dilempar, agar pengajuan tidak gagal
@@ -409,29 +415,117 @@ def _kirim_email(penerima, subjek, isi, base_url=""):
     balas_ke = _pengaturan_teks("email_balas_ke", "")
     try:
         koneksi = koneksi_smtp_dari_pengaturan()
-        if koneksi is not None:
-            pesan = EmailMessage(
-                subjek,
-                isi,
-                pengirim or None,
-                [penerima],
-                reply_to=[balas_ke] if balas_ke else None,
-                connection=koneksi,
-            )
-            pesan.send()
-        else:
-            send_mail(subjek, isi, pengirim or None, [penerima])
+        pesan = EmailMessage(
+            subjek,
+            isi,
+            pengirim or None,
+            [penerima],
+            reply_to=[balas_ke] if balas_ke else None,
+            connection=koneksi,
+        )
+        if lampiran is not None:
+            nama_berkas, isi_berkas, tipe_mime = lampiran
+            pesan.attach(nama_berkas, isi_berkas, tipe_mime)
+        pesan.send()
         return True
     except Exception:
         return False
 
 
-def kirim_email_tahap(permohonan, tingkat, base_url=""):
+def _nama_berkas_pdf(permohonan):
+    """Nama berkas PDF permit, mis. ``PTW-EXT-2026-12-0001.pdf``."""
+    return permohonan.nomor_izin.replace("/", "-") + ".pdf"
+
+
+def _buat_lampiran_pdf(permohonan):
+    """Render PDF permit untuk dilampirkan pada email.
+
+    Mengembalikan ``(nama_berkas, isi_bytes, tipe_mime)`` atau None
+    bila PDF gagal dibuat — kegagalan dicatat di log dan TIDAK
+    menggagalkan pengiriman email maupun pengajuan.
+    """
+    try:
+        from permohonan.pdf import render_pdf_izin
+
+        return (
+            _nama_berkas_pdf(permohonan),
+            render_pdf_izin(permohonan),
+            "application/pdf",
+        )
+    except Exception as exc:  # noqa: BLE001 — PDF tidak boleh menggagalkan email
+        logger.warning(
+            "PDF permit %s gagal dibuat untuk lampiran email: %s",
+            permohonan.nomor_izin,
+            exc,
+        )
+        return None
+
+
+_URUTAN_TINGKAT = {
+    TingkatPersetujuan.PEMBERI_KERJA: 1,
+    TingkatPersetujuan.AREA: 2,
+    TingkatPersetujuan.HSE: 3,
+    TingkatPersetujuan.DIREKTUR: 4,
+}
+
+_DASAR_TINGKAT = {
+    TingkatPersetujuan.PEMBERI_KERJA: DasarKelayakan.DITUNJUK,
+    TingkatPersetujuan.AREA: DasarKelayakan.PEMETAAN_AREA,
+    TingkatPersetujuan.HSE: DasarKelayakan.DEPARTEMEN_HSE,
+    TingkatPersetujuan.DIREKTUR: DasarKelayakan.PENANDA_DIREKTUR,
+}
+
+
+def _pastikan_baris_tahap(permohonan, tingkat):
+    """Pastikan ada baris persetujuan untuk penerima tingkat saat ini.
+
+    Baris persetujuan dibuat sebagai snapshot saat pengajuan; bila
+    saat itu belum ada penyetuju (mis. belum ada Penyetuju Area untuk
+    Area ini), tidak ada baris sama sekali — dan kirim ulang email
+    tahap tidak punya baris untuk menautkan token, sehingga tidak ada
+    email yang terkirim walaupun penyetuju sudah ditunjuk belakangan.
+    Fungsi ini membuat baris yang kurang dari penerima SAAT INI
+    (bukan snapshot lama), sehingga kirim ulang selalu bekerja.
+    Baris yang sudah ada tidak pernah dihapus atau diubah.
+    """
+    sekarang = timezone.now() + timedelta(days=MASA_BERLAKU_TOKEN_HARI)
+    for karyawan, email, nama in penerima_tingkat(permohonan, tingkat):
+        if tingkat in (TingkatPersetujuan.HSE, TingkatPersetujuan.DIREKTUR):
+            # Baris kelompok: satu per tingkat.
+            PermohonanPersetujuan.objects.get_or_create(
+                permohonan=permohonan,
+                tingkat=tingkat,
+                defaults={
+                    "urutan_tingkat": _URUTAN_TINGKAT[tingkat],
+                    "dasar_kelayakan": _DASAR_TINGKAT[tingkat],
+                    "token_kedaluwarsa_pada": sekarang,
+                },
+            )
+            continue
+        PermohonanPersetujuan.objects.get_or_create(
+            permohonan=permohonan,
+            tingkat=tingkat,
+            email_penyetuju_snapshot=_rapikan_email(email),
+            defaults={
+                "urutan_tingkat": _URUTAN_TINGKAT[tingkat],
+                "karyawan": karyawan,
+                "nama_penyetuju_snapshot": nama,
+                "dasar_kelayakan": _DASAR_TINGKAT[tingkat],
+                "token_kedaluwarsa_pada": sekarang,
+            },
+        )
+
+
+def kirim_email_tahap(permohonan, tingkat, base_url="", lampiran_pdf=None):
     """Kirim email tahap ke semua penerima tingkat itu.
 
-    Setiap penerima mendapat tautannya sendiri. Mengembalikan daftar
+    Setiap penerima mendapat tautannya sendiri. Baris persetujuan
+    dipastikan dulu dari penerima saat ini (lihat
+    ``_pastikan_baris_tahap``), jadi kirim ulang tetap bekerja bila
+    penyetuju baru ditunjuk setelah pengajuan. Mengembalikan daftar
     email yang berhasil dikirim.
     """
+    _pastikan_baris_tahap(permohonan, tingkat)
     penerima = penerima_tingkat(permohonan, tingkat)
     baris_tingkat = PermohonanPersetujuan.objects.filter(
         permohonan=permohonan, tingkat=tingkat
@@ -470,7 +564,7 @@ def kirim_email_tahap(permohonan, tingkat, base_url=""):
             "Tautan ini hanya berlaku untuk Anda dan hanya untuk tingkat "
             "ini.\n— Sistem Manajemen Permit, ExpertPath Indonesia\n"
         )
-        if _kirim_email(email, subjek, isi, base_url):
+        if _kirim_email(email, subjek, isi, base_url, lampiran_pdf):
             terkirim.append(email)
     if terkirim and baris_tingkat.exists():
         baris_tingkat.update(email_terkirim_pada=timezone.now())
@@ -492,9 +586,40 @@ def kirim_email_admin(permohonan, pesan):
     return _kirim_email(admin, subjek, isi)
 
 
-def kirim_email_pemohon(permohonan, subjek, isi):
+def kirim_email_pemohon(permohonan, subjek, isi, lampiran=None):
     """Kirim email status ke pemohon."""
-    return _kirim_email(permohonan.email_pemohon, subjek, isi)
+    return _kirim_email(permohonan.email_pemohon, subjek, isi, lampiran=lampiran)
+
+
+def kirim_email_pemberitahuan_pengajuan(permohonan, lampiran_pdf=None):
+    """Beri tahu pemohon bahwa pengajuannya diterima sistem.
+
+    Isi detail permit dan lampiran PDF yang sama dengan yang dikirim
+    ke penyetuju. Mengembalikan True bila terkirim.
+    """
+    subjek = f"[PTW] Permohonan {permohonan.nomor_izin} diterima"
+    isi = (
+        f"Yth. {permohonan.nama_pemohon},\n\n"
+        f"Permohonan izin kerja Anda sudah diterima oleh sistem.\n\n"
+        f"Nomor Permit: {permohonan.nomor_izin}\n"
+        f"Kategori: {permohonan.get_kategori_pemohon_display()}"
+    )
+    if permohonan.nama_perusahaan_snapshot:
+        isi += f" — {permohonan.nama_perusahaan_snapshot}"
+    isi += (
+        f"\nArea: {permohonan.nama_gedung_snapshot} — "
+        f"{permohonan.nama_area_snapshot}\n"
+        f"Masa Berlaku: {permohonan.tanggal_mulai} s.d. "
+        f"{permohonan.tanggal_selesai} "
+        f"{format_jam(permohonan.jam_mulai)}–"
+        f"{format_jam(permohonan.jam_selesai)}\n"
+        f"Pemberi Kerja: {permohonan.nama_pemberi_kerja} "
+        f"({permohonan.email_pemberi_kerja})\n"
+        f"Status: menunggu persetujuan Pemberi Kerja\n\n"
+        "Detail lengkap permit terlampir sebagai PDF pada email ini.\n"
+        "— Sistem Manajemen Permit, ExpertPath Indonesia\n"
+    )
+    return kirim_email_pemohon(permohonan, subjek, isi, lampiran_pdf)
 
 
 # ------------------------------------------------------------------ audit
@@ -640,11 +765,19 @@ def ajukan_permohonan(data, base_url=""):
             detail={"nomor_izin": nomor, "kategori": data["kategori_pemohon"]},
         )
 
-    # Email tahap pertama dikirim setelah transaksi tersimpan; kegagalan
-    # email tidak membatalkan pengajuan (dapat dikirim ulang dari Konsol).
+    # Email tahap pertama + pemberitahuan pemohon dikirim setelah
+    # transaksi tersimpan; kegagalan email tidak membatalkan pengajuan
+    # (dapat dikirim ulang dari Konsol). PDF permit dilampirkan pada
+    # keduanya; bila PDF gagal dibuat, email tetap dikirim tanpa
+    # lampiran dan kegagalan dicatat di log.
+    lampiran_pdf = _buat_lampiran_pdf(permohonan)
     kirim_email_tahap(
-        permohonan, TingkatPersetujuan.PEMBERI_KERJA, base_url
+        permohonan,
+        TingkatPersetujuan.PEMBERI_KERJA,
+        base_url,
+        lampiran_pdf=lampiran_pdf,
     )
+    kirim_email_pemberitahuan_pengajuan(permohonan, lampiran_pdf)
     return permohonan
 
 
@@ -918,15 +1051,18 @@ def setujui_permohonan(permohonan, tingkat, karyawan, email, base_url=""):
                 "Permit tidak lagi berada pada tingkat ini "
                 "(sudah diputuskan atau sudah berpindah)."
             )
+        # Baris untuk penyetuju yang ditunjuk belakangan mungkin belum
+        # ada (dibuat sebagai snapshot saat pengajuan) — pastikan dulu.
+        boleh, pesan = _periksa_kelayakan(permohonan, tingkat, karyawan, email)
+        if not boleh:
+            raise ValidationError(pesan)
+        _pastikan_baris_tahap(permohonan, tingkat)
         baris = _baris_untuk_keputusan(permohonan, tingkat, karyawan, email)
         if baris is None:
             raise ValidationError(
                 "Tidak ada persetujuan yang menunggu untuk Anda "
                 "pada tingkat ini."
             )
-        boleh, pesan = _periksa_kelayakan(permohonan, tingkat, karyawan, email)
-        if not boleh:
-            raise ValidationError(pesan)
         _catat_keputusan(baris, karyawan, email, Keputusan.DISETUJUI)
         _catat_audit(
             permohonan,
@@ -957,15 +1093,16 @@ def tolak_permohonan(permohonan, tingkat, karyawan, email, alasan, base_url=""):
                 "Permit tidak lagi berada pada tingkat ini "
                 "(sudah diputuskan atau sudah berpindah)."
             )
+        boleh, pesan = _periksa_kelayakan(permohonan, tingkat, karyawan, email)
+        if not boleh:
+            raise ValidationError(pesan)
+        _pastikan_baris_tahap(permohonan, tingkat)
         baris = _baris_untuk_keputusan(permohonan, tingkat, karyawan, email)
         if baris is None:
             raise ValidationError(
                 "Tidak ada persetujuan yang menunggu untuk Anda "
                 "pada tingkat ini."
             )
-        boleh, pesan = _periksa_kelayakan(permohonan, tingkat, karyawan, email)
-        if not boleh:
-            raise ValidationError(pesan)
         _catat_keputusan(baris, karyawan, email, Keputusan.DITOLAK, alasan)
         permohonan.status = StatusPermohonan.DITOLAK
         permohonan.alasan_penolakan = alasan
@@ -992,14 +1129,32 @@ def tolak_permohonan(permohonan, tingkat, karyawan, email, alasan, base_url=""):
 
 
 def kirim_ulang_email_tahap(permohonan, base_url=""):
-    """Kirim ulang email tahap yang sedang menunggu (dari Konsol)."""
+    """Kirim ulang email tahap yang sedang menunggu (dari Konsol).
+
+    Baris persetujuan dipastikan dari penerima SAAT INI sebelum
+    mengirim (lihat ``_pastikan_baris_tahap``), jadi penyetuju yang
+    baru ditunjuk setelah pengajuan tetap menerima email. Jejak Audit
+    mencatat apa yang sebenarnya terjadi: siapa penerimanya dan
+    kepada siapa email terkirim, atau bahwa tidak ada penyetuju.
+    """
     tingkat = _tingkat_dari_status(permohonan.status)
+    penerima = penerima_tingkat(permohonan, tingkat)
     terkirim = kirim_email_tahap(permohonan, tingkat, base_url)
+    if not penerima:
+        alasan = "tidak ada penyetuju untuk tingkat ini"
+    elif not terkirim:
+        alasan = "email gagal terkirim"
+    else:
+        alasan = "terkirim"
     _catat_audit(
         permohonan,
         LogAudit.Kejadian.EMAIL_DIKIRIM_ULANG,
         tingkat=tingkat,
-        detail={"penerima": terkirim},
+        detail={
+            "penerima": [email for _, email, _ in penerima],
+            "terkirim": terkirim,
+            "hasil": alasan,
+        },
     )
     return terkirim
 
@@ -1206,8 +1361,44 @@ def urai_tautan_penutupan(token):
 
 
 # ------------------------------------------------------------------ email penutupan
+def _pastikan_baris_tahap_penutupan(penutupan, tingkat):
+    """Pastikan ada baris persetujuan penutupan untuk penerima saat ini.
+
+    Sama masalahnya dengan alur pembuka: baris dibuat sebagai snapshot
+    saat penutupan diajukan, jadi penyetuju yang ditunjuk belakangan
+    tidak punya baris untuk ditautkan tokennya.
+    """
+    permohonan = penutupan.permohonan
+    sekarang = timezone.now() + timedelta(days=MASA_BERLAKU_TOKEN_HARI)
+    for karyawan, email, nama in penerima_tingkat(permohonan, tingkat):
+        if tingkat == TingkatPersetujuan.HSE:
+            PermohonanPersetujuanPenutupan.objects.get_or_create(
+                penutupan=penutupan,
+                tingkat=tingkat,
+                defaults={
+                    "urutan_tingkat": _URUTAN_TINGKAT[tingkat],
+                    "dasar_kelayakan": _DASAR_TINGKAT[tingkat],
+                    "token_kedaluwarsa_pada": sekarang,
+                },
+            )
+            continue
+        PermohonanPersetujuanPenutupan.objects.get_or_create(
+            penutupan=penutupan,
+            tingkat=tingkat,
+            email_penyetuju_snapshot=_rapikan_email(email),
+            defaults={
+                "urutan_tingkat": _URUTAN_TINGKAT[tingkat],
+                "karyawan": karyawan,
+                "nama_penyetuju_snapshot": nama,
+                "dasar_kelayakan": _DASAR_TINGKAT[tingkat],
+                "token_kedaluwarsa_pada": sekarang,
+            },
+        )
+
+
 def kirim_email_tahap_penutupan(penutupan, tingkat, base_url=""):
     """Kirim email tahap penutupan ke semua penerima tingkat itu."""
+    _pastikan_baris_tahap_penutupan(penutupan, tingkat)
     permohonan = penutupan.permohonan
     penerima = penerima_tingkat(permohonan, tingkat)
     baris_tingkat = PermohonanPersetujuanPenutupan.objects.filter(
@@ -1406,6 +1597,10 @@ def setujui_penutupan(penutupan, tingkat, karyawan, email, base_url=""):
                 "Penutupan tidak lagi berada pada tingkat ini "
                 "(sudah diputuskan atau sudah berpindah)."
             )
+        boleh, pesan = _periksa_kelayakan(permohonan, tingkat, karyawan, email)
+        if not boleh:
+            raise ValidationError(pesan)
+        _pastikan_baris_tahap_penutupan(penutupan, tingkat)
         baris = _baris_penutupan_untuk_keputusan(
             penutupan, tingkat, karyawan, email
         )
@@ -1414,9 +1609,6 @@ def setujui_penutupan(penutupan, tingkat, karyawan, email, base_url=""):
                 "Tidak ada persetujuan penutupan yang menunggu untuk Anda "
                 "pada tingkat ini."
             )
-        boleh, pesan = _periksa_kelayakan(permohonan, tingkat, karyawan, email)
-        if not boleh:
-            raise ValidationError(pesan)
         _catat_keputusan(baris, karyawan, email, Keputusan.DISETUJUI)
         _catat_audit(
             permohonan,
@@ -1453,6 +1645,10 @@ def tolak_penutupan(penutupan, tingkat, karyawan, email, alasan, base_url=""):
                 "Penutupan tidak lagi berada pada tingkat ini "
                 "(sudah diputuskan atau sudah berpindah)."
             )
+        boleh, pesan = _periksa_kelayakan(permohonan, tingkat, karyawan, email)
+        if not boleh:
+            raise ValidationError(pesan)
+        _pastikan_baris_tahap_penutupan(penutupan, tingkat)
         baris = _baris_penutupan_untuk_keputusan(
             penutupan, tingkat, karyawan, email
         )
@@ -1461,9 +1657,6 @@ def tolak_penutupan(penutupan, tingkat, karyawan, email, alasan, base_url=""):
                 "Tidak ada persetujuan penutupan yang menunggu untuk Anda "
                 "pada tingkat ini."
             )
-        boleh, pesan = _periksa_kelayakan(permohonan, tingkat, karyawan, email)
-        if not boleh:
-            raise ValidationError(pesan)
         _catat_keputusan(baris, karyawan, email, Keputusan.DITOLAK, alasan)
         penutupan.status_penutupan = StatusPenutupan.DITOLAK
         penutupan.alasan_penolakan = alasan
@@ -1498,11 +1691,23 @@ def tolak_penutupan(penutupan, tingkat, karyawan, email, alasan, base_url=""):
 def kirim_ulang_email_tahap_penutupan(penutupan, base_url=""):
     """Kirim ulang email tahap penutupan yang sedang menunggu (Konsol)."""
     tingkat = _tingkat_penutupan_dari_status(penutupan.status_penutupan)
+    penerima = penerima_tingkat(penutupan.permohonan, tingkat)
     terkirim = kirim_email_tahap_penutupan(penutupan, tingkat, base_url)
+    if not penerima:
+        alasan = "tidak ada penyetuju untuk tingkat ini"
+    elif not terkirim:
+        alasan = "email gagal terkirim"
+    else:
+        alasan = "terkirim"
     _catat_audit(
         penutupan.permohonan,
         LogAudit.Kejadian.EMAIL_DIKIRIM_ULANG,
         tingkat=tingkat,
-        detail={"penerima": terkirim, "penutupan": penutupan.pk},
+        detail={
+            "penerima": [email for _, email, _ in penerima],
+            "terkirim": terkirim,
+            "hasil": alasan,
+            "penutupan": penutupan.pk,
+        },
     )
     return terkirim

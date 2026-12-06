@@ -57,6 +57,28 @@ masih tahap berikutnya, v1.1).
   muncul; teks tersimpan sebagai snapshot `Lainnya: <teks>` pada
   daftar APD permit. Memilih Lainnya tanpa teks ditolak validasi.
 
+## Email pengajuan ber-PDF, tombol kembali, dan kirim ulang tahap — yang baru di repo ini
+
+- **Email pengajuan ke penyetuju + pemohon, keduanya dengan PDF**:
+  saat pengajuan disimpan, Pemberi Kerja menerima email tahap dengan
+  tautan setujui/tolak dan PDF detail permit terlampir; pemohon
+  menerima email pemberitahuan bahwa permohonannya diterima sistem,
+  berisi detail permit dan PDF yang sama terlampir. PDF dibuat dari
+  kode PDF Slice 3; bila PDF gagal dibuat, kedua email tetap dikirim
+  tanpa lampiran dan kegagalan dicatat di log.
+- **Tombol Kembali di detail permit** (`/izin/<nomor>/`): kembali ke
+  halaman sebelumnya (mis. halaman persetujuan) bila perujuknya masih
+  di situs yang sama, kalau tidak ada kembali ke Konsol.
+- **Kirim Ulang Email Tahap diperbaiki**: baris persetujuan kini
+  dipastikan dari penerima SAAT INI sebelum mengirim — penyetuju yang
+  ditunjuk setelah pengajuan (mis. Penyetuju Area baru untuk Area yang
+  sebelumnya kosong) tetap menerima email kirim ulang, dan tautannya
+  dapat dipakai untuk menyetujui. Bila masih tidak ada penyetuju,
+  Konsol melaporkan itu dengan jelas dan Jejak Audit mencatat
+  hasilnya (`terkirim` / `tidak ada penyetuju` / `gagal kirim`).
+  Perbaikan yang sama berlaku untuk kirim ulang penutupan dan untuk
+  keputusan setujui/tolak yang diklik langsung.
+
 ## Slice 3 — yang baru di repo ini
 
 - **Dasbor Administrator (HSE) dengan data live** (`/konsol/`):
@@ -110,11 +132,13 @@ masih tahap berikutnya, v1.1).
   WeasyPrint ditambahkan ke `requirements.txt`; pustaka sistemnya
   (Pango, Cairo, HarfBuzz, GDK-Pixbuf, font DejaVu) dipasang di
   `Dockerfile`.
-- **Pengujian**: 134 uji (110 dari Slice 1–3 + 24 baru) — validasi
-  penutupan, rantai penutupan, auto-skip, klik pertama menang,
-  perlindungan satu klik, penolakan penutupan dan pengajuan ulang,
-  hitungan dasbor dan saringan, PDF, dan tampilan penutupan.
-  Lolos di SQLite dan PostgreSQL 16.
+- **Pengujian**: 141 uji (134 sebelumnya + 7 baru) — email pengajuan
+  ber-PDF ke penyetuju dan pemohon, pengajuan tetap berhasil bila PDF
+  gagal, tombol kembali detail, kirim ulang setelah penyetuju
+  ditunjuk belakangan, kirim ulang tanpa penyetuju, dan kirim ulang
+  HSE memakai kelompok saat ini. Lolos di SQLite dan PostgreSQL 16
+  kecuali 1 uji dasbor yang sudah gagal sebelumnya dan bergantung
+  akhir pekan.
 
 ## Slice 2 — yang baru di repo ini
 
