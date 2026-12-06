@@ -3,24 +3,24 @@
 {% block isi %}
 <h1>{% if penutupan %}Persetujuan Penutupan {{ izin.nomor_izin }}{% else %}Persetujuan Permit {{ izin.nomor_izin }}{% endif %}</h1>
 <p>Anda masuk sebagai <strong>{{ email }}</strong> untuk tingkat <strong>{{ baris.get_tingkat_display }}</strong>.</p>
-<table>
+<table class="table table-vcenter">
   <tr><th>Pemohon</th><td>{{ izin.nama_pemohon }} ({{ izin.email_pemohon }})</td></tr>
   <tr><th>Area</th><td>{{ izin.nama_gedung_snapshot }} — {{ izin.nama_area_snapshot }}</td></tr>
   <tr><th>Masa Berlaku</th><td>{{ izin.tanggal_mulai }} s.d. {{ izin.tanggal_selesai }}, {{ izin.jam_mulai_teks }}–{{ izin.jam_selesai_teks }}</td></tr>
-  <tr><th>Status Saat Ini</th><td><span class="lencana">{% if penutupan %}{{ penutupan.get_status_penutupan_display }}{% else %}{{ izin.get_status_display }}{% endif %}</span></td></tr>
+  <tr><th>Status Saat Ini</th><td><span class="badge bg-blue-lt">{% if penutupan %}{{ penutupan.get_status_penutupan_display }}{% else %}{{ izin.get_status_display }}{% endif %}</span></td></tr>
   {% if izin.memerlukan_direktur and not penutupan %}
-  <tr><th>Persetujuan Direktur</th><td><span class="lencana">Diperlukan</span> — {{ izin.alasan_memerlukan_direktur }}</td></tr>
+  <tr><th>Persetujuan Direktur</th><td><span class="badge bg-blue-lt">Diperlukan</span> — {{ izin.alasan_memerlukan_direktur }}</td></tr>
   {% endif %}
 </table>
 
 {% if penutupan %}
 <h2>Formulir Penutupan</h2>
-<table>
+<table class="table table-vcenter">
   <tr><th>Pekerjaan Selesai</th><td>{{ penutupan.tanggal_selesai_aktual }} {{ penutupan.jam_selesai_aktual_teks }}</td></tr>
   <tr><th>Insiden</th><td>{% if penutupan.ada_insiden %}Ada — {{ penutupan.uraian_insiden }}{% else %}Tidak ada{% endif %}</td></tr>
   {% if penutupan.catatan_penutupan %}<tr><th>Catatan</th><td>{{ penutupan.catatan_penutupan }}</td></tr>{% endif %}
 </table>
-<table>
+<table class="table table-vcenter">
   <thead><tr><th>Item Checklist Penutupan</th><th>Jawaban</th><th>Keterangan</th></tr></thead>
   <tbody>
     {% for c in penutupan.daftar_checklist.all %}
@@ -39,7 +39,7 @@
     <input type="hidden" name="aksi" value="tolak">
     <p><label for="id_alasan">Alasan Penolakan</label>
     <textarea name="alasan" id="id_alasan" rows="4" required></textarea></p>
-    <p><button type="submit" class="tombol">Tolak {% if penutupan %}Penutupan{% else %}Permit{% endif %}</button></p>
+    <p><button type="submit" class="btn btn-primary">Tolak {% if penutupan %}Penutupan{% else %}Permit{% endif %}</button></p>
   </form>
   <p><a href="{% if penutupan %}{% url 'persetujuan-penutupan' %}?token={{ token }}&amp;aksi=setuju{% else %}{% url 'persetujuan' %}?token={{ token }}&amp;aksi=setuju{% endif %}">Batal — kembali ke persetujuan</a></p>
 {% else %}
@@ -49,7 +49,7 @@
     {% csrf_token %}
     <input type="hidden" name="token" value="{{ token }}">
     <input type="hidden" name="aksi" value="setuju">
-    <p><button type="submit" class="tombol">Setujui {% if penutupan %}Penutupan{% else %}Permit{% endif %}</button></p>
+    <p><button type="submit" class="btn btn-primary">Setujui {% if penutupan %}Penutupan{% else %}Permit{% endif %}</button></p>
   </form>
   <p><a href="{% if penutupan %}{% url 'persetujuan-penutupan' %}?token={{ token }}&amp;aksi=tolak{% else %}{% url 'persetujuan' %}?token={{ token }}&amp;aksi=tolak{% endif %}">Tolak {% if penutupan %}penutupan{% else %}permit{% endif %} ini</a></p>
 {% endif %}

@@ -6,13 +6,13 @@
 <p>Formulir ini satu formulir tunggal untuk semua permit. Setelah diajukan, penutupan disetujui berurutan oleh Pemberi Kerja, Manajer Area, lalu HSE — permit menjadi CLOSED hanya setelah HSE menyetujui.</p>
 
 {% if izin.status != "APPROVED" %}
-  <div class="peringatan"><p>Permit ini belum dapat ditutup — status saat ini: {{ izin.get_status_display }}. Hanya permit APPROVED yang dapat ditutup.</p></div>
+  <div class="alert alert-warning"><p>Permit ini belum dapat ditutup — status saat ini: {{ izin.get_status_display }}. Hanya permit APPROVED yang dapat ditutup.</p></div>
 {% elif izin.penutupan_aktif %}
-  <div class="peringatan"><p>Permit ini sudah memiliki Formulir Penutupan yang sedang menunggu persetujuan ({{ izin.penutupan_aktif.get_status_penutupan_display }}).</p></div>
+  <div class="alert alert-warning"><p>Permit ini sudah memiliki Formulir Penutupan yang sedang menunggu persetujuan ({{ izin.penutupan_aktif.get_status_penutupan_display }}).</p></div>
 {% endif %}
 
 {% if form.non_field_errors %}
-  <div class="peringatan"><ul>{% for e in form.non_field_errors %}<li class="galat">{{ e }}</li>{% endfor %}</ul></div>
+  <div class="alert alert-warning"><ul>{% for e in form.non_field_errors %}<li class="galat">{{ e }}</li>{% endfor %}</ul></div>
 {% endif %}
 
 <form method="post" action="{% url 'ajukan-penutupan' nomor=izin.nomor_izin %}">
@@ -30,7 +30,7 @@
   {% for item in daftar_penutupan %}
     <p>
       <strong>{{ item.teks_item }}</strong>
-      {% if item.wajib %} <span class="lencana">Wajib</span>{% endif %}<br>
+      {% if item.wajib %} <span class="badge bg-blue-lt">Wajib</span>{% endif %}<br>
       <label><input type="radio" name="penutupan_{{ item.pk }}" value="ya"> Ya</label>
       <label><input type="radio" name="penutupan_{{ item.pk }}" value="tidak"> Tidak</label>
       <input type="text" name="keterangan_tutup_{{ item.pk }}" placeholder="Keterangan">
@@ -42,7 +42,7 @@
   <h2>Pernyataan Pemohon</h2>
   <p>{{ form.pernyataan }} {{ form.pernyataan.label_tag }} {{ form.pernyataan.errors }}</p>
 
-  <p><button type="submit" class="tombol">Ajukan Formulir Penutupan</button></p>
+  <p><button type="submit" class="btn btn-primary">Ajukan Formulir Penutupan</button></p>
 </form>
 <p><a href="{% url 'detail-izin' nomor=izin.nomor_izin %}">Kembali ke detail permit</a></p>
 {% endblock %}

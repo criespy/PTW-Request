@@ -3,19 +3,19 @@
 {% block isi %}
 <h1>Pengajuan Diterima</h1>
 <p>Permit Anda sudah tersimpan dan dikirim ke Pemberi Kerja untuk persetujuan pertama.</p>
-<table>
+<table class="table table-vcenter">
   <tr><th>Nomor Permit</th><td><strong>{{ izin.nomor_izin }}</strong></td></tr>
   <tr><th>Kategori</th><td>{{ izin.get_kategori_pemohon_display }}{% if izin.nama_perusahaan_snapshot %} — {{ izin.nama_perusahaan_snapshot }}{% endif %}</td></tr>
   <tr><th>Pemohon</th><td>{{ izin.nama_pemohon }} ({{ izin.email_pemohon }})</td></tr>
   <tr><th>Area</th><td>{{ izin.nama_gedung_snapshot }} — {{ izin.nama_area_snapshot }}</td></tr>
   <tr><th>Masa Berlaku</th><td>{{ izin.tanggal_mulai }} s.d. {{ izin.tanggal_selesai }}, {{ izin.jam_mulai_teks }}–{{ izin.jam_selesai_teks }}</td></tr>
-  <tr><th>Status</th><td><span class="lencana">{{ izin.get_status_display }}</span></td></tr>
+  <tr><th>Status</th><td><span class="badge bg-blue-lt">{{ izin.get_status_display }}</span></td></tr>
   {% if izin.memerlukan_direktur %}
-  <tr><th>Persetujuan Direktur</th><td><span class="lencana">Diperlukan</span> — {{ izin.alasan_memerlukan_direktur }}</td></tr>
+  <tr><th>Persetujuan Direktur</th><td><span class="badge bg-blue-lt">Diperlukan</span> — {{ izin.alasan_memerlukan_direktur }}</td></tr>
   {% else %}
   <tr><th>Persetujuan Direktur</th><td>Tidak diperlukan</td></tr>
   {% endif %}
 </table>
 <p>Pekerjaan baru boleh dimulai setelah permit disetujui (APPROVED) dan di dalam rentang jadwal di atas.</p>
-<p><a class="tombol" href="{% url 'detail-izin' nomor=izin.nomor_izin %}">Lihat Status Permit</a></p>
+<p><a class="btn btn-primary" href="{% url 'detail-izin' nomor=izin.nomor_izin %}">Lihat Status Permit</a></p>
 {% endblock %}

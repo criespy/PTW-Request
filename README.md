@@ -151,7 +151,41 @@ masih tahap berikutnya, v1.1).
   ditolak, Eksternal tanpa login tetap bisa, regresi kasus pemohon
   bukan Karyawan tidak 500, dan penjaga `ajukan_permohonan`. Lolos
   di SQLite kecuali 1 uji dasbor yang sudah gagal sebelumnya dan
-  bergantung akhir pekan (PostgreSQL belum diuji di mesin ini).
+  bergantung akhir pekan (juga lolos di PostgreSQL 16, kecuali uji
+  dasbor akhir pekan yang sama).
+
+## Revamp UI dengan Tabler — yang baru di repo ini
+
+- **Tabler 1.8.1** (UI kit berbasis Bootstrap 5) dipakai di semua
+  halaman: login, formulir pengajuan, detail permit, formulir
+  penutupan, halaman persetujuan, dan seluruh Konsol (dasbor, daftar
+  permit + saringan, Antrean HSE, detail permit, data master,
+  Pengaturan Sistem, Pengaturan Email). Berkas Tabler di-vendor ke
+  repo (`app/konsol/static/tabler/` — hanya `tabler.min.css`,
+  `tabler.min.js`, `tabler-theme.min.js`, tanpa CDN; lihat
+  `README.md` di direktori itu untuk cara memperbarui).
+- **Sidebar terlipat saat hover (folded-hover) sebagai bawaan**:
+  sidebar Konsol terlipat menjadi rel ikon dan mengembang saat
+  di-hover atau difokuskan keyboard (`navbar-folded-hover` +
+  `data-bs-sidebar="folded-hover"` di `<html>`, bawaan Tabler);
+  tombol pin di area merek bisa mengunci sidebar tetap terbuka,
+  pilihan tersimpan di browser. Di bawah breakpoint `lg`, sidebar
+  berperilaku seperti biasa (tombol hamburger). Halaman publik
+  (`/ajukan/`, detail permit) tidak punya sidebar — hanya navbar atas.
+- **Tema ExpertPath**: primer Tabler = navy `#0b3d5c`, tombol utama
+  kuning safety `#f2b705` (`app/konsol/static/konsol/tabler-tema.css`);
+  sidebar Konsol navy gelap. Template PDF (`pdf_izin.html`) tidak
+  diubah — tetap memakai gaya WeasyPrint sendiri.
+- **Perilaku tidak berubah**: semua field, tombol, tautan, dan JS
+  tetap sama (combo Perusahaan, pencarian Pemberi Kerja 3 huruf,
+  pemohon Internal terkunci, checklist per kategori berurutan, APD
+  Lainnya, kirim ulang email tahap, unduh PDF, uji email SMTP).
+  Form Django diberi kelas Tabler lewat
+  `app/konsol/static/konsol/tabler.js` (tanpa mengubah markup server);
+  kelas lama (`.tombol`, `.lencana`, `.peringatan`) tetap didukung
+  sebagai alias di `tabler-tema.css`. CSS lama `gaya.css` dihapus.
+- **Pengujian**: 150 uji, 149 lolos — satu-satunya yang gagal adalah
+  uji dasbor yang sudah gagal sebelumnya dan bergantung akhir pekan.
 
 ## Slice 2 — yang baru di repo ini
 
@@ -203,6 +237,7 @@ masih tahap berikutnya, v1.1).
 | Lapisan | Pilihan |
 | --- | --- |
 | Framework | Django 5.2 (LTS) + template Django |
+| UI | Tabler 1.8.1 (vendored, tanpa CDN) |
 | Bahasa | Python 3.13 |
 | Database | PostgreSQL 16, database `EXPERTPATH_PERMIT2WORK` |
 | Server aplikasi | Gunicorn dalam Docker, di belakang Caddy |

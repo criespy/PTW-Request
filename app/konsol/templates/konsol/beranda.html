@@ -5,7 +5,7 @@
 <p>Selamat datang di Konsol Admin Sistem Manajemen Permit, ExpertPath Indonesia.</p>
 
 {% if peringatan %}
-  <div class="peringatan">
+  <div class="alert alert-warning">
     <h2>Perlu Perhatian</h2>
     <ul>
       {% for item in peringatan %}<li>{{ item }}</li>{% endfor %}
@@ -13,13 +13,13 @@
   </div>
 {% endif %}
 
-<div class="kartu-ringkasan">
-  <div class="kartu"><strong>{{ total_izin }}</strong><span>Total Permit Diterbitkan</span></div>
-  <div class="kartu"><strong>{{ izin_terbuka }}</strong><span>Permit Terbuka</span></div>
-  <div class="kartu"><strong>{{ izin_tertutup }}</strong><span>Permit Tertutup</span></div>
-  <div class="kartu"><strong>{{ jumlah_karyawan }}</strong><span>Karyawan Aktif</span></div>
-  <div class="kartu"><strong>{{ jumlah_area }}</strong><span>Area</span></div>
-  <div class="kartu"><strong>{{ jumlah_penyetuju_area }}</strong><span>Penyetuju Area Aktif</span></div>
+<div class="row row-deck row-cards kartu-ringkasan mb-3">
+  <div class="col-sm-6 col-lg-2"><div class="card"><div class="card-body"><div class="angka">{{ total_izin }}</div><div class="text-secondary">Total Permit Diterbitkan</div></div></div></div>
+  <div class="col-sm-6 col-lg-2"><div class="card"><div class="card-body"><div class="angka">{{ izin_terbuka }}</div><div class="text-secondary">Permit Terbuka</div></div></div></div>
+  <div class="col-sm-6 col-lg-2"><div class="card"><div class="card-body"><div class="angka">{{ izin_tertutup }}</div><div class="text-secondary">Permit Tertutup</div></div></div></div>
+  <div class="col-sm-6 col-lg-2"><div class="card"><div class="card-body"><div class="angka">{{ jumlah_karyawan }}</div><div class="text-secondary">Karyawan Aktif</div></div></div></div>
+  <div class="col-sm-6 col-lg-2"><div class="card"><div class="card-body"><div class="angka">{{ jumlah_area }}</div><div class="text-secondary">Area</div></div></div></div>
+  <div class="col-sm-6 col-lg-2"><div class="card"><div class="card-body"><div class="angka">{{ jumlah_penyetuju_area }}</div><div class="text-secondary">Penyetuju Area Aktif</div></div></div></div>
 </div>
 
 <h2>Daftar Permit</h2>
@@ -57,23 +57,23 @@
   </p>
   <p>
     <label>Cari <input type="search" name="q" value="{{ saring.q }}" placeholder="Nomor, pemohon, atau perusahaan"></label>
-    <button type="submit" class="tombol">Saring</button>
+    <button type="submit" class="btn btn-primary">Saring</button>
     <a href="{% url 'beranda' %}">Reset</a>
   </p>
 </form>
 <p>{{ jumlah_saring }} permit ditampilkan (kartu di atas tetap total keseluruhan sistem).</p>
 
 {% if daftar_izin %}
-  <table>
+  <table class="table table-vcenter">
     <thead><tr><th>Nomor Permit</th><th>Kategori</th><th>Tanggal Pengajuan</th><th>Pemohon</th><th>Status</th></tr></thead>
     <tbody>
       {% for izin in daftar_izin %}
         <tr>
-          <td><a href="{% url 'detail-izin' pk=izin.pk %}">{{ izin.nomor_izin }}</a>{% if izin.memerlukan_direktur %} <span class="lencana">Direktur</span>{% endif %}</td>
+          <td><a href="{% url 'detail-izin' pk=izin.pk %}">{{ izin.nomor_izin }}</a>{% if izin.memerlukan_direktur %} <span class="badge bg-blue-lt">Direktur</span>{% endif %}</td>
           <td>{{ izin.get_kategori_pemohon_display }}{% if izin.nama_perusahaan_snapshot %} — {{ izin.nama_perusahaan_snapshot }}{% endif %}</td>
           <td>{{ izin.diajukan_pada|date:"d M Y H:i" }}</td>
           <td>{{ izin.nama_pemohon }} ({{ izin.email_pemohon }})</td>
-          <td><span class="lencana">{{ izin.get_status_display }}</span>{% if izin.terlambat_ditutup %} <span class="lencana">Terlambat ditutup</span>{% endif %}</td>
+          <td><span class="badge bg-blue-lt">{{ izin.get_status_display }}</span>{% if izin.terlambat_ditutup %} <span class="badge bg-blue-lt">Terlambat ditutup</span>{% endif %}</td>
         </tr>
       {% endfor %}
     </tbody>

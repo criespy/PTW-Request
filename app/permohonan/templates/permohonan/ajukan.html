@@ -5,15 +5,15 @@
 <p>Pengajuan akan dinomori server saat tersimpan, lalu dikirim ke Pemberi Kerja untuk persetujuan pertama.</p>
 
 {% if pemohon_terkunci %}
-  <p class="peringatan">Pengajuan Internal memakai data Anda sebagai Pemohon: <strong>{{ pemohon_terkunci.nama_karyawan }}</strong> ({{ pemohon_terkunci.email }}) — Nama, Email, No. Telepon, dan Departemen Pemohon terkunci ke data Karyawan Anda.</p>
+  <p class="alert alert-warning">Pengajuan Internal memakai data Anda sebagai Pemohon: <strong>{{ pemohon_terkunci.nama_karyawan }}</strong> ({{ pemohon_terkunci.email }}) — Nama, Email, No. Telepon, dan Departemen Pemohon terkunci ke data Karyawan Anda.</p>
 {% elif pengguna_login %}
-  <p class="peringatan">Akun Anda belum terhubung ke data Karyawan — pengajuan Internal tidak dapat dikirim sebelum akun ditautkan. Pengajuan Eksternal tetap bisa.</p>
+  <p class="alert alert-warning">Akun Anda belum terhubung ke data Karyawan — pengajuan Internal tidak dapat dikirim sebelum akun ditautkan. Pengajuan Eksternal tetap bisa.</p>
 {% else %}
-  <p class="peringatan">Pengajuan Internal mengharuskan Anda <a href="{% url 'masuk' %}">login</a> — Nama, Email, No. Telepon, dan Departemen Pemohon diisi otomatis dari data Karyawan Anda dan terkunci. Pengajuan Eksternal bisa tanpa login.</p>
+  <p class="alert alert-warning">Pengajuan Internal mengharuskan Anda <a href="{% url 'masuk' %}">login</a> — Nama, Email, No. Telepon, dan Departemen Pemohon diisi otomatis dari data Karyawan Anda dan terkunci. Pengajuan Eksternal bisa tanpa login.</p>
 {% endif %}
 
 {% if form.non_field_errors %}
-  <div class="peringatan"><ul>{% for e in form.non_field_errors %}<li class="galat">{{ e }}</li>{% endfor %}</ul></div>
+  <div class="alert alert-warning"><ul>{% for e in form.non_field_errors %}<li class="galat">{{ e }}</li>{% endfor %}</ul></div>
 {% endif %}
 
 <form method="post" action="{% url 'ajukan' %}">
@@ -62,7 +62,7 @@
   <p>{{ form.tanggal_selesai.label_tag }} {{ form.tanggal_selesai }} {{ form.tanggal_selesai.errors }}</p>
   <p>{{ form.jam_mulai.label_tag }} {{ form.jam_mulai }} {{ form.jam_mulai.errors }}</p>
   <p>{{ form.jam_selesai.label_tag }} {{ form.jam_selesai }} {{ form.jam_selesai.errors }}</p>
-  <p id="lencana-direktur" class="peringatan" style="display:none">
+  <p id="lencana-direktur" class="alert alert-warning" style="display:none">
     Persetujuan Direktur diperlukan — jadwal melewati pukul 17:00 atau jatuh pada Sabtu / Minggu.
     (Hari libur diperiksa server saat pengajuan.)
   </p>
@@ -91,7 +91,7 @@
         {% for item in items %}
           <p class="item-checklist">
             <strong>{{ item.teks_item }}</strong>
-            {% if item.wajib %} <span class="lencana">Wajib</span>{% endif %}<br>
+            {% if item.wajib %} <span class="badge bg-blue-lt">Wajib</span>{% endif %}<br>
             <label><input type="radio" name="checklist_{{ item.pk }}" value="ya"> Ya</label>
             <label><input type="radio" name="checklist_{{ item.pk }}" value="tidak"> Tidak</label>
             <input type="text" name="keterangan_{{ item.pk }}" placeholder="Keterangan">
@@ -110,7 +110,7 @@
     {{ form.apd_lainnya_teks.errors }}
   </p>
 
-  <p><button type="submit" class="tombol">Ajukan Permit</button></p>
+  <p><button type="submit" class="btn btn-primary">Ajukan Permit</button></p>
 </form>
 
 <script>
@@ -183,6 +183,7 @@
           data.hasil.forEach(function (k) {
             var tombol = document.createElement("button");
             tombol.type = "button";
+            tombol.className = "btn btn-sm btn-outline-primary me-1 mb-1";
             tombol.textContent = k.nama + " (" + k.email + ")";
             tombol.addEventListener("click", function () { pilihKaryawan(k); });
             hasilPK.appendChild(tombol);

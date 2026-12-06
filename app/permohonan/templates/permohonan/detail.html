@@ -1,10 +1,10 @@
 {% extends "permohonan/dasar.html" %}
 {% block judul %}Detail Permit {{ izin.nomor_izin }}{% endblock %}
 {% block isi %}
-<p><a href="{{ tautan_kembali }}" class="tombol">← Kembali</a></p>
+<p><a href="{{ tautan_kembali }}" class="btn btn-primary">← Kembali</a></p>
 <h1>Permit {{ izin.nomor_izin }}</h1>
-<table>
-  <tr><th>Status</th><td><span class="lencana">{{ izin.get_status_display }}</span></td></tr>
+<table class="table table-vcenter">
+  <tr><th>Status</th><td><span class="badge bg-blue-lt">{{ izin.get_status_display }}</span></td></tr>
   <tr><th>Kategori</th><td>{{ izin.get_kategori_pemohon_display }}{% if izin.nama_perusahaan_snapshot %} — {{ izin.nama_perusahaan_snapshot }}{% endif %}</td></tr>
   <tr><th>Pemohon</th><td>{{ izin.nama_pemohon }} ({{ izin.email_pemohon }})</td></tr>
   <tr><th>Pemberi Kerja</th><td>{{ izin.nama_pemberi_kerja }} ({{ izin.email_pemberi_kerja }})</td></tr>
@@ -15,13 +15,13 @@
   <tr><th>Diterbitkan Pada</th><td>{{ izin.diterbitkan_pada|date:"d M Y H:i" }}</td></tr>
   {% endif %}
   {% if izin.memerlukan_direktur %}
-  <tr><th>Persetujuan Direktur</th><td><span class="lencana">Diperlukan</span> — {{ izin.alasan_memerlukan_direktur }}</td></tr>
+  <tr><th>Persetujuan Direktur</th><td><span class="badge bg-blue-lt">Diperlukan</span> — {{ izin.alasan_memerlukan_direktur }}</td></tr>
   {% endif %}
   {% if izin.status == "REJECTED" %}
   <tr><th>Alasan Penolakan</th><td>{{ izin.alasan_penolakan }}</td></tr>
   {% endif %}
   {% if izin.terlambat_ditutup %}
-  <tr><th>Penutupan</th><td><span class="lencana">Terlambat ditutup</span> — Formulir Penutupan belum diajukan setelah Sampai Tanggal.</td></tr>
+  <tr><th>Penutupan</th><td><span class="badge bg-blue-lt">Terlambat ditutup</span> — Formulir Penutupan belum diajukan setelah Sampai Tanggal.</td></tr>
   {% endif %}
 </table>
 
@@ -39,7 +39,7 @@
 <ul>{% for a in izin.daftar_apd.all %}<li>{{ a.nama_apd_snapshot }}</li>{% empty %}<li>—</li>{% endfor %}</ul>
 
 <h2>Lini Masa Persetujuan</h2>
-<table>
+<table class="table table-vcenter">
   <thead><tr><th>Tingkat</th><th>Penyetuju</th><th>Keputusan</th><th>Waktu</th><th>Catatan</th></tr></thead>
   <tbody>
     {% for b in izin.daftar_persetujuan.all %}
@@ -59,14 +59,14 @@
 
 {% for penutupan in izin.daftar_penutupan.all %}
 <h2>Formulir Penutupan — {{ penutupan.get_status_penutupan_display }}</h2>
-<table>
+<table class="table table-vcenter">
   <tr><th>Diajukan Oleh</th><td>{{ penutupan.nama_pengaju_snapshot }} ({{ penutupan.email_pengaju_snapshot }}) pada {{ penutupan.diajukan_pada|date:"d M Y H:i" }}</td></tr>
   <tr><th>Pekerjaan Selesai</th><td>{{ penutupan.tanggal_selesai_aktual }} {{ penutupan.jam_selesai_aktual_teks }}</td></tr>
   <tr><th>Insiden</th><td>{% if penutupan.ada_insiden %}Ada — {{ penutupan.uraian_insiden }}{% else %}Tidak ada{% endif %}</td></tr>
   {% if penutupan.catatan_penutupan %}<tr><th>Catatan</th><td>{{ penutupan.catatan_penutupan }}</td></tr>{% endif %}
   {% if penutupan.alasan_penolakan %}<tr><th>Alasan Penolakan</th><td>{{ penutupan.alasan_penolakan }}</td></tr>{% endif %}
 </table>
-<table>
+<table class="table table-vcenter">
   <thead><tr><th>Item Checklist Penutupan</th><th>Jawaban</th><th>Keterangan</th></tr></thead>
   <tbody>
     {% for c in penutupan.daftar_checklist.all %}
@@ -75,7 +75,7 @@
   </tbody>
 </table>
 <h3>Lini Masa Persetujuan Penutupan</h3>
-<table>
+<table class="table table-vcenter">
   <thead><tr><th>Tingkat</th><th>Penyetuju</th><th>Keputusan</th><th>Waktu</th><th>Catatan</th></tr></thead>
   <tbody>
     {% for b in penutupan.daftar_persetujuan.all %}

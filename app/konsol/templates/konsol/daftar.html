@@ -3,9 +3,9 @@
 {% block isi %}
 <h1>{{ judul }}</h1>
 {% if boleh_ubah %}
-  <p><a class="tombol" href="{% url 'master-tambah' master=slug %}">Tambah {{ judul }}</a></p>
+  <p><a class="btn btn-primary" href="{% url 'master-tambah' master=slug %}">Tambah {{ judul }}</a></p>
 {% endif %}
-<table>
+<table class="table table-vcenter">
   <thead>
     <tr>
       {% for _, label in kolom %}<th>{{ label }}</th>{% endfor %}

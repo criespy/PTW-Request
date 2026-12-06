@@ -19,7 +19,7 @@ penolakan, peringatan admin) tanpa redeploy atau ubah .env.</p>
 <form method="post">
   {% csrf_token %}
   {{ form.as_p }}
-  <p><button type="submit" class="tombol">Simpan Pengaturan Email</button></p>
+  <p><button type="submit" class="btn btn-primary">Simpan Pengaturan Email</button></p>
 </form>
 
 <h2>Uji Kirim Email</h2>
@@ -30,6 +30,6 @@ penolakan, peringatan admin) tanpa redeploy atau ubah .env.</p>
     <label for="id_penerima">Alamat email penerima:</label>
     <input type="email" name="penerima" id="id_penerima" required size="40" placeholder="nama@expertpath.id">
   </p>
-  <p><button type="submit" class="tombol">Kirim Email Uji</button></p>
+  <p><button type="submit" class="btn btn-primary">Kirim Email Uji</button></p>
 </form>
 {% endblock %}
