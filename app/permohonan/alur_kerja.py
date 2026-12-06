@@ -653,6 +653,22 @@ def ajukan_permohonan(data, base_url=""):
     validasi_jadwal(
         data["tanggal_mulai"], data["tanggal_selesai"], hari_ini=hari_ini
     )
+    # --- penjaga lapis kedua untuk ck_kategori_pemohon_konsisten:
+    #     INTERNAL tanpa pemohon_karyawan ditolak di sini sebagai
+    #     ValidationError (galat formulir), bukan IntegrityError 500.
+    if data["kategori_pemohon"] == KategoriPemohon.INTERNAL and not data.get(
+        "pemohon_karyawan"
+    ):
+        raise ValidationError(
+            "Untuk pengajuan Internal, Anda harus login dengan akun "
+            "yang terhubung ke data Karyawan."
+        )
+    if data["kategori_pemohon"] == KategoriPemohon.EXTERNAL and not data.get(
+        "perusahaan"
+    ) and not (data.get("perusahaan_baru") or "").strip():
+        raise ValidationError(
+            "Nama perusahaan wajib diisi untuk pemohon Eksternal."
+        )
     if _rapikan_email(data["email_pemberi_kerja"]) == _rapikan_email(
         data["email_pemohon"]
     ):

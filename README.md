@@ -139,6 +139,19 @@ masih tahap berikutnya, v1.1).
   HSE memakai kelompok saat ini. Lolos di SQLite dan PostgreSQL 16
   kecuali 1 uji dasbor yang sudah gagal sebelumnya dan bergantung
   akhir pekan.
+- **Perbaikan pemohon Internal**: empat field pemohon (Nama, Email,
+  No. Telepon, Departemen) dikunci ke data Karyawan pengguna yang
+  login — untuk pengajuan Internal nilainya selalu diambil dari
+  Karyawan itu, bukan dari yang diketik browser; tanpa akun yang
+  terhubung ke Karyawan, pengajuan Internal ditolak dengan galat
+  formulir (bukan 500). Pengajuan Eksternal tetap bisa tanpa login.
+  **Pengujian**: 150 uji (141 sebelumnya + 9 baru) — pemohon Internal
+  terkunci ke Karyawan login (nilai browser diabaikan), Internal
+  anonim dan login tanpa Karyawan ditolak, pemohon = Pemberi Kerja
+  ditolak, Eksternal tanpa login tetap bisa, regresi kasus pemohon
+  bukan Karyawan tidak 500, dan penjaga `ajukan_permohonan`. Lolos
+  di SQLite kecuali 1 uji dasbor yang sudah gagal sebelumnya dan
+  bergantung akhir pekan (PostgreSQL belum diuji di mesin ini).
 
 ## Slice 2 — yang baru di repo ini
 

@@ -19,7 +19,12 @@ from permohonan.models import (
     PermohonanPersetujuan,
     TingkatPersetujuan,
 )
-from permohonan.tests import buat_data_master, data_pengajuan, senin_berikutnya
+from permohonan.tests import (
+    buat_akun_pengguna,
+    buat_data_master,
+    data_pengajuan,
+    senin_berikutnya,
+)
 
 
 @override_settings(
@@ -29,6 +34,9 @@ class UjiViewPengajuan(TestCase):
     def setUp(self):
         self.m = buat_data_master()
         self.client = Client()
+        # Pengajuan Internal dikunci ke Karyawan pengguna login.
+        self.pengguna = buat_akun_pengguna(self.m["pemohon"])
+        self.client.force_login(self.pengguna)
 
     def test_formulir_memuat(self):
         tanggapan = self.client.get(reverse("ajukan"))

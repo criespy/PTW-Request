@@ -4,6 +4,14 @@
 <h1>Formulir Izin Kerja Risiko Tinggi</h1>
 <p>Pengajuan akan dinomori server saat tersimpan, lalu dikirim ke Pemberi Kerja untuk persetujuan pertama.</p>
 
+{% if pemohon_terkunci %}
+  <p class="peringatan">Pengajuan Internal memakai data Anda sebagai Pemohon: <strong>{{ pemohon_terkunci.nama_karyawan }}</strong> ({{ pemohon_terkunci.email }}) — Nama, Email, No. Telepon, dan Departemen Pemohon terkunci ke data Karyawan Anda.</p>
+{% elif pengguna_login %}
+  <p class="peringatan">Akun Anda belum terhubung ke data Karyawan — pengajuan Internal tidak dapat dikirim sebelum akun ditautkan. Pengajuan Eksternal tetap bisa.</p>
+{% else %}
+  <p class="peringatan">Pengajuan Internal mengharuskan Anda <a href="{% url 'masuk' %}">login</a> — Nama, Email, No. Telepon, dan Departemen Pemohon diisi otomatis dari data Karyawan Anda dan terkunci. Pengajuan Eksternal bisa tanpa login.</p>
+{% endif %}
+
 {% if form.non_field_errors %}
   <div class="peringatan"><ul>{% for e in form.non_field_errors %}<li class="galat">{{ e }}</li>{% endfor %}</ul></div>
 {% endif %}
@@ -125,10 +133,23 @@
     var radio = document.querySelector('input[name="kategori_pemohon"]:checked');
     return radio ? radio.value : "";
   }
+  // --- Pemohon Internal terkunci ke Karyawan pengguna login: empat
+  //     field pemohon readonly/disabled bila INTERNAL dipilih.
+  var pemohonTerkunci = {% if pemohon_terkunci %}true{% else %}false{% endif %};
+  function aturPemohonTerkunci(kat) {
+    var terkunci = pemohonTerkunci && kat === "INTERNAL";
+    ["id_nama_pemohon", "id_email_pemohon", "id_no_telepon_pemohon"].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.readOnly = terkunci;
+    });
+    var dept = document.getElementById("id_departemen");
+    if (dept) dept.disabled = terkunci;
+  }
   function aturKategori() {
     var kat = kategoriTerpilih();
     document.getElementById("baris-departemen").style.display = kat === "INTERNAL" ? "" : "none";
     document.getElementById("baris-perusahaan").style.display = kat === "EXTERNAL" ? "" : "none";
+    aturPemohonTerkunci(kat);
   }
   document.querySelectorAll('input[name="kategori_pemohon"]').forEach(function (r) {
     r.addEventListener("change", aturKategori);

@@ -113,6 +113,26 @@ def buat_data_master():
     }
 
 
+def buat_akun_pengguna(karyawan, username=None, peran=None):
+    """Buat auth.User + baris Pengguna yang tertaut ke Karyawan.
+
+    Dipakai uji formulir pengajuan Internal: pemohon dikunci ke
+    Karyawan pengguna yang login.
+    """
+    from django.contrib.auth.models import User
+
+    from permohonan.models import Pengguna
+
+    username = username or karyawan.email.split("@")[0]
+    user = User.objects.create_user(username=username, password="kata-sandi-uji")
+    Pengguna.objects.create(
+        username=username,
+        karyawan=karyawan,
+        peran=peran or Pengguna.Peran.PENGAWAS,
+    )
+    return user
+
+
 def senin_berikutnya():
     """Senin berikutnya dari hari ini (dipakai jadwal uji)."""
     hari_ini = timezone.localdate()

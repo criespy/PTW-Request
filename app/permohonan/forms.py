@@ -38,8 +38,13 @@ class FormulirPengajuan(forms.Form):
         label="Kategori Pemohon",
         help_text="Internal = tim sendiri; Eksternal = penyedia jasa.",
     )
-    nama_pemohon = forms.CharField(max_length=150, label="Nama Pemohon")
-    email_pemohon = forms.EmailField(label="Email Pemohon")
+    # Nama / email pemohon TIDAK required di level field — untuk
+    # INTERNAL keduanya diisi dari Karyawan pengguna login (lihat
+    # clean()), untuk EKSTERNAL diwajibkan di clean().
+    nama_pemohon = forms.CharField(
+        max_length=150, required=False, label="Nama Pemohon"
+    )
+    email_pemohon = forms.EmailField(required=False, label="Email Pemohon")
     no_telepon_pemohon = forms.CharField(
         max_length=30, required=False, label="No. Telepon Pemohon"
     )
@@ -123,7 +128,15 @@ class FormulirPengajuan(forms.Form):
         help_text="Wajib diisi bila APD Lainnya dipilih.",
     )
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, pengguna_karyawan=None, **kwargs):
+        """``pengguna_karyawan`` = Karyawan pengguna yang sedang login.
+
+        Bila ada, empat field pemohon (nama, email, telepon, departemen)
+        diisi awal dari Karyawan itu dan dikunci (readonly/disabled) —
+        untuk pengajuan INTERNAL nilainya selalu diambil dari sini,
+        bukan dari yang diketik browser.
+        """
+        self.karyawan_pengguna = pengguna_karyawan
         super().__init__(*args, **kwargs)
         # Daftar checklist & APD yang tampil mengikuti kategori yang
         # dipilih — dihitung ulang dari data master saat formulir dibuka
@@ -131,6 +144,25 @@ class FormulirPengajuan(forms.Form):
         self.fields["apd"].queryset = Apd.objects.filter(
             aktif=True
         ).order_by("urutan", "nama_apd")
+        if pengguna_karyawan is not None:
+            self.fields["nama_pemohon"].initial = (
+                pengguna_karyawan.nama_karyawan
+            )
+            self.fields["email_pemohon"].initial = pengguna_karyawan.email
+            self.fields["no_telepon_pemohon"].initial = (
+                pengguna_karyawan.no_telepon or ""
+            )
+            if pengguna_karyawan.departemen_id:
+                self.fields["departemen"].initial = (
+                    pengguna_karyawan.departemen_id
+                )
+            for nama_field in (
+                "nama_pemohon",
+                "email_pemohon",
+                "no_telepon_pemohon",
+            ):
+                self.fields[nama_field].widget.attrs["readonly"] = True
+            self.fields["departemen"].widget.attrs["disabled"] = True
 
     # ---------------------------------------------------------- bantuan
     def _item_checklist_terpilih(self):
@@ -199,7 +231,7 @@ class FormulirPengajuan(forms.Form):
         return kelompok
 
     def clean_email_pemohon(self):
-        return _rapikan_email(self.cleaned_data["email_pemohon"])
+        return _rapikan_email(self.cleaned_data.get("email_pemohon") or "")
 
     def clean_email_pemberi_kerja(self):
         # Nilai dari browser selalu diabaikan — clean() mengisinya dari
@@ -247,8 +279,40 @@ class FormulirPengajuan(forms.Form):
 
     def clean(self):
         data = super().clean()
-        # --- kategori pemohon menentukan asal yang wajib diisi.
+        # --- INTERNAL: pemohon dikunci ke Karyawan pengguna login.
+        #     Nilai apa pun yang dikirim browser untuk keempat field
+        #     pemohon diabaikan; tanpa Karyawan tertaut, pengajuan
+        #     Internal ditolak dengan galat formulir (bukan 500 dari
+        #     ck_kategori_pemohon_konsisten).
         kategori = data.get("kategori_pemohon")
+        if kategori == KategoriPemohon.INTERNAL:
+            karyawan = self.karyawan_pengguna
+            if karyawan is None:
+                self.add_error(
+                    None,
+                    "Untuk pengajuan Internal, Anda harus login dengan "
+                    "akun yang terhubung ke data Karyawan.",
+                )
+                data["pemohon_karyawan"] = None
+            else:
+                data["pemohon_karyawan"] = karyawan
+                data["nama_pemohon"] = karyawan.nama_karyawan
+                data["email_pemohon"] = _rapikan_email(karyawan.email)
+                data["no_telepon_pemohon"] = karyawan.no_telepon or ""
+                data["departemen"] = karyawan.departemen
+        elif kategori == KategoriPemohon.EXTERNAL:
+            data["pemohon_karyawan"] = None
+            if not (data.get("nama_pemohon") or "").strip():
+                self.add_error(
+                    "nama_pemohon",
+                    "Nama Pemohon wajib diisi untuk pemohon Eksternal.",
+                )
+            if not data.get("email_pemohon"):
+                self.add_error(
+                    "email_pemohon",
+                    "Email Pemohon wajib diisi untuk pemohon Eksternal.",
+                )
+        # --- kategori pemohon menentukan asal yang wajib diisi.
         if kategori == KategoriPemohon.INTERNAL and not data.get("departemen"):
             self.add_error(
                 "departemen", "Departemen wajib diisi untuk pemohon Internal."
@@ -356,12 +420,10 @@ class FormulirPengajuan(forms.Form):
             )
             data["perlu_persetujuan_direktur"] = perlu
             data["alasan_memerlukan_direktur"] = alasan
-        # --- tautkan pemohon ke Karyawan bila ada. Pemberi Kerja
-        #     sudah tertaut lewat pemberi_kerja_karyawan di atas.
-        if data.get("email_pemohon"):
-            data["pemohon_karyawan"] = Karyawan.objects.filter(
-                email=data["email_pemohon"], aktif=True
-            ).first()
+        # --- pemohon_karyawan sudah ditetapkan di awal clean():
+        #     INTERNAL dari Karyawan pengguna login, EKSTERNAL None.
+        #     Tidak ada lagi pencocokan lewat email — itulah yang
+        #     dulu diam-diam menghasilkan None lalu 500.
         return data
 
 

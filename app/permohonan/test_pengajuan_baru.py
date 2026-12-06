@@ -22,6 +22,7 @@ from permohonan.models import (
     PermohonanIzinKerja,
 )
 from permohonan.tests import (
+    buat_akun_pengguna,
     buat_data_master,
     data_pengajuan,
     senin_berikutnya,
@@ -35,6 +36,9 @@ class UjiPengajuanBaru(TestCase):
     def setUp(self):
         self.m = buat_data_master()
         self.client = Client()
+        # Pengajuan Internal dikunci ke Karyawan pengguna login.
+        self.pengguna = buat_akun_pengguna(self.m["pemohon"])
+        self.client.force_login(self.pengguna)
         # Kategori kedua + checklistnya (untuk uji urutan kelompok).
         self.jenis_2 = JenisPekerjaan.objects.create(
             kode_jenis="CONFINED", nama_jenis="Confined Space", urutan=2
@@ -261,7 +265,9 @@ class UjiPengajuanBaru(TestCase):
                 f"checklist_{self.item_2b.pk}": "ya",
             },
         )
-        form = FormulirPengajuan(data)
+        form = FormulirPengajuan(
+            data, pengguna_karyawan=self.m["pemohon"]
+        )
         self.assertTrue(form.is_valid(), form.errors)
         kelompok = form.kelompok_checklist()
         nama_kelompok = [

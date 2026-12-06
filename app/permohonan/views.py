@@ -41,7 +41,41 @@ from permohonan.alur_kerja import (
     TokenTidakValid,
 )
 from permohonan.forms import FormulirPengajuan, FormulirPenutupan
-from permohonan.models import LogAudit, PermohonanIzinKerja
+from permohonan.models import LogAudit, Pengguna, PermohonanIzinKerja
+
+
+def _karyawan_pengguna_login(request):
+    """Karyawan pengguna yang sedang login, atau None.
+
+    Dibaca dari baris ``pengguna`` yang tertaut ke ``auth.User``
+    (username yang sama); hanya Karyawan aktif dari akun aktif yang
+    dipakai — pemohon Internal dikunci ke Karyawan ini.
+    """
+    user = getattr(request, "user", None)
+    if not user or not user.is_authenticated:
+        return None
+    profil = (
+        Pengguna.objects.filter(username=user.get_username())
+        .select_related("karyawan", "karyawan__departemen")
+        .first()
+    )
+    if (
+        profil is None
+        or not profil.aktif
+        or profil.karyawan_id is None
+        or not profil.karyawan.aktif
+    ):
+        return None
+    return profil.karyawan
+
+
+def _konteks_pengajuan(request, form=None):
+    """Konteks tambahan formulir pengajuan: pemohon yang terkunci."""
+    karyawan = _karyawan_pengguna_login(request)
+    return {
+        "pengguna_login": request.user.is_authenticated,
+        "pemohon_terkunci": karyawan,
+    }
 
 
 def _base_url(request):
@@ -133,21 +167,29 @@ class CariKaryawanView(View):
 
 
 class AjukanView(View):
-    """Formulir pengajuan publik (tanpa login)."""
+    """Formulir pengajuan: Eksternal tanpa login, Internal terkunci
+    ke Karyawan pengguna login (Rencana §5.1)."""
 
     template_name = "permohonan/ajukan.html"
 
     def get(self, request):
-        form = FormulirPengajuan()
+        form = FormulirPengajuan(
+            pengguna_karyawan=_karyawan_pengguna_login(request)
+        )
         konteks = {"form": form}
         konteks.update(_konteks_formulir(form))
+        konteks.update(_konteks_pengajuan(request, form))
         return render(request, self.template_name, konteks)
 
     def post(self, request):
-        form = FormulirPengajuan(request.POST)
+        form = FormulirPengajuan(
+            request.POST,
+            pengguna_karyawan=_karyawan_pengguna_login(request),
+        )
         if not form.is_valid():
             konteks = {"form": form}
             konteks.update(_konteks_formulir(form))
+            konteks.update(_konteks_pengajuan(request, form))
             return render(request, self.template_name, konteks)
         try:
             permohonan = ajukan_permohonan(
@@ -157,6 +199,7 @@ class AjukanView(View):
             form.add_error(None, exc)
             konteks = {"form": form}
             konteks.update(_konteks_formulir(form))
+            konteks.update(_konteks_pengajuan(request, form))
             return render(request, self.template_name, konteks)
         return redirect("pengajuan-selesai", nomor=permohonan.nomor_izin)
 
