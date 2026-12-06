@@ -5,9 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block judul %}Konsol Admin{% endblock %} — ExpertPath Indonesia</title>
   {% if user.is_authenticated %}
-  {# Tema server menang atas localStorage peramban: tulis pilihan tersimpan
-     ke localStorage SEBELUM tabler-theme.min.js membacanya, supaya tidak
-     ada kilat tema yang salah saat halaman dimuat. #}
+  <!-- Tema server diutamakan atas localStorage peramban: tulis pilihan tersimpan
+     ke localStorage SEBELUM tabler-theme.min.js membacanya -->
   <script>try{localStorage.setItem("tabler-theme","{% if tema_pengguna == "gelap" %}dark{% else %}light{% endif %}");}catch(e){}</script>
   {% endif %}
   <script src="{% static 'tabler/tabler-theme.min.js' %}"></script>
