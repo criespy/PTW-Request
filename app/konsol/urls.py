@@ -9,6 +9,7 @@ urlpatterns = [
     path("masuk/", views.MasukView.as_view(), name="masuk"),
     path("keluar/", views.keluar, name="keluar"),
     path("konsol/", views.BerandaView.as_view(), name="beranda"),
+    path("konsol/tema/", views.SimpanTema.as_view(), name="tema"),
     path("konsol/log-audit/", views.DaftarLogAudit.as_view(), name="log-audit"),
     path("konsol/antrean-hse/", views.DaftarAntreanHse.as_view(), name="antrean-hse"),
     path("konsol/izin/<int:pk>/", views.DetailIzin.as_view(), name="detail-izin"),

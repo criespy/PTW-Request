@@ -9,6 +9,7 @@ from django.contrib import messages
 from django.contrib.auth import logout as keluar_sesi
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.contrib.auth.views import LoginView
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -61,6 +62,8 @@ from .izin import (
     boleh_kelola_pengguna,
     boleh_masuk_konsol,
     label_peran,
+    profil_pengguna,
+    tema_pengguna,
 )
 
 
@@ -74,6 +77,9 @@ class KonsolMixin(LoginRequiredMixin, UserPassesTestMixin):
     def get_context_data(self, **kwargs):
         konteks = super().get_context_data(**kwargs)
         konteks["peran"] = label_peran(self.request.user)
+        konteks["tema_pengguna"] = tema_pengguna(
+            self.request.user, self.request.session
+        )
         konteks["menu_master"] = [
             (slug, judul) for slug, (judul, _, _) in DAFTAR_MASTER.items()
         ]
@@ -120,6 +126,43 @@ def keluar(request):
         keluar_sesi(request)
         return redirect("masuk")
     return render(request, "konsol/keluar.html", {"peran": label_peran(request.user)})
+
+
+# ------------------------------------------------------------------ tema
+class SimpanTema(KonsolMixin, View):
+    """Simpan preferensi tema gelap/terang pengguna (server).
+
+    Dipanggil tombol tema di bar atas Konsol. GET mengembalikan tema
+    tersimpan saat ini; POST JSON {"tema": "terang"|"gelap"} menyimpannya
+    ke baris Pengguna (atau sesi server bila akun belum punya baris
+    Pengguna). Server adalah sumber kebenaran: saat login, tema server
+    yang ditulis ke localStorage peramban.
+    """
+
+    def get(self, request):
+        return JsonResponse(
+            {"tema": tema_pengguna(request.user, request.session)}
+        )
+
+    def post(self, request):
+        import json
+
+        try:
+            muatan = json.loads(request.body.decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            return JsonResponse({"galat": "Badan JSON tidak valid."}, status=400)
+        tema = muatan.get("tema")
+        if tema not in (Pengguna.Tema.TERANG, Pengguna.Tema.GELAP):
+            return JsonResponse(
+                {"galat": "Tema harus 'terang' atau 'gelap'."}, status=400
+            )
+        profil = profil_pengguna(request.user)
+        if profil is not None:
+            profil.tema = tema
+            profil.save(update_fields=["tema", "diubah_pada"])
+        else:
+            request.session["tema"] = tema
+        return JsonResponse({"tema": tema})
 
 
 # ------------------------------------------------------------------ beranda

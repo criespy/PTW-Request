@@ -1001,6 +1001,10 @@ class Pengguna(models.Model):
         LOKAL = "LOKAL", "Lokal"
         LDAP = "LDAP", "LDAP"
 
+    class Tema(models.TextChoices):
+        TERANG = "terang", "Terang"
+        GELAP = "gelap", "Gelap"
+
     username = models.CharField(
         max_length=150, unique=True, verbose_name="Username"
     )
@@ -1012,6 +1016,13 @@ class Pengguna(models.Model):
     )
     peran = models.CharField(
         max_length=10, choices=Peran.choices, verbose_name="Peran"
+    )
+    tema = models.CharField(
+        max_length=6,
+        choices=Tema.choices,
+        default=Tema.TERANG,
+        verbose_name="Tema Tampilan",
+        help_text="Preferensi tema gelap/terang pengguna di Konsol.",
     )
     sumber_login = models.CharField(
         max_length=6,

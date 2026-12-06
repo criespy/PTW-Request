@@ -30,4 +30,48 @@
       t.classList.add("table", "table-vcenter");
     });
   });
+
+  // Sakelar tema gelap/terang di bar atas Konsol (#tombol-tema, di kiri
+  // nama pengguna). Klik mengganti tema seketika, menyimpannya di
+  // localStorage peramban (dibaca tabler-theme.min.js sebelum render,
+  // jadi tidak ada kilat tema salah) DAN ke server lewat /konsol/tema/
+  // bila login — server menang saat login berikutnya.
+  var tombolTema = document.getElementById("tombol-tema");
+  if (tombolTema) {
+    tombolTema.addEventListener("click", function () {
+      var gelap =
+        document.documentElement.getAttribute("data-bs-theme") === "dark";
+      var temaPeramban = gelap ? "light" : "dark"; // nilai Tabler
+      var temaServer = gelap ? "terang" : "gelap"; // nilai Django
+      document.documentElement.setAttribute("data-bs-theme", temaPeramban);
+      try {
+        localStorage.setItem("tabler-theme", temaPeramban);
+      } catch (e) {}
+      var urlTema = tombolTema.getAttribute("data-url-tema");
+      if (!urlTema) {
+        return;
+      }
+      var csrf = "";
+      var cocok = document.cookie.match(/(?:^|; )csrftoken=([^;]*)/);
+      if (cocok) {
+        csrf = decodeURIComponent(cocok[1]);
+      } else {
+        var masukan = document.querySelector('input[name="csrfmiddlewaretoken"]');
+        if (masukan) {
+          csrf = masukan.value;
+        }
+      }
+      fetch(urlTema, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": csrf,
+        },
+        body: JSON.stringify({ tema: temaServer }),
+      }).catch(function () {
+        /* Tema peramban sudah tersimpan; server menyusul lain kali. */
+      });
+    });
+  }
 })();

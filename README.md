@@ -172,6 +172,18 @@ masih tahap berikutnya, v1.1).
   pilihan tersimpan di browser. Di bawah breakpoint `lg`, sidebar
   berperilaku seperti biasa (tombol hamburger). Halaman publik
   (`/ajukan/`, detail permit) tidak punya sidebar — hanya navbar atas.
+- **Layout vertical floating**: sidebar Konsol mengambang
+  (`navbar-floating` + `data-bs-navbar-style="floating"` di `<html>`) —
+  ada margin dan sudut membulat, tidak lagi menempel di alur halaman —
+  sambil tetap folded-hover.
+- **Sakelar tema gelap/terang di bar atas Konsol**, di kiri nama
+  pengguna (ikon bulan di tema terang, matahari di tema gelap). Klik
+  mengganti tema seketika; pilihan tersimpan di localStorage peramban
+  (dibaca `tabler-theme.min.js` sebelum render, jadi tidak ada kilat
+  tema salah) DAN di server sebagai `Pengguna.tema` lewat
+  `POST /konsol/tema/` — server menang saat login. Tema gelap
+  memperbaiki warna hardcode tema terang (judul, angka dasbor, lencana,
+  peringatan) di `tabler-tema.css`.
 - **Tema ExpertPath**: primer Tabler = navy `#0b3d5c`, tombol utama
   kuning safety `#f2b705` (`app/konsol/static/konsol/tabler-tema.css`);
   sidebar Konsol navy gelap. Template PDF (`pdf_izin.html`) tidak
@@ -184,7 +196,7 @@ masih tahap berikutnya, v1.1).
   `app/konsol/static/konsol/tabler.js` (tanpa mengubah markup server);
   kelas lama (`.tombol`, `.lencana`, `.peringatan`) tetap didukung
   sebagai alias di `tabler-tema.css`. CSS lama `gaya.css` dihapus.
-- **Pengujian**: 150 uji, 149 lolos — satu-satunya yang gagal adalah
+- **Pengujian**: 159 uji, 158 lolos — satu-satunya yang gagal adalah
   uji dasbor yang sudah gagal sebelumnya dan bergantung akhir pekan.
 
 ## Slice 2 — yang baru di repo ini

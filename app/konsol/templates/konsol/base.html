@@ -1,16 +1,22 @@
 {% load static %}<!DOCTYPE html>
-<html lang="id" data-bs-sidebar="folded-hover">
+<html lang="id" data-bs-sidebar="folded-hover" data-bs-navbar-style="floating"{% if tema_pengguna == "gelap" %} data-bs-theme="dark"{% else %} data-bs-theme="light"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block judul %}Konsol Admin{% endblock %} — ExpertPath Indonesia</title>
+  {% if user.is_authenticated %}
+  {# Tema server menang atas localStorage peramban: tulis pilihan tersimpan
+     ke localStorage SEBELUM tabler-theme.min.js membacanya, supaya tidak
+     ada kilat tema yang salah saat halaman dimuat. #}
+  <script>try{localStorage.setItem("tabler-theme","{% if tema_pengguna == "gelap" %}dark{% else %}light{% endif %}");}catch(e){}</script>
+  {% endif %}
   <script src="{% static 'tabler/tabler-theme.min.js' %}"></script>
   <link rel="stylesheet" href="{% static 'tabler/tabler.min.css' %}">
   <link rel="stylesheet" href="{% static 'konsol/tabler-tema.css' %}">
 </head>
 <body>
 <div class="page">
-  <aside class="navbar navbar-vertical navbar-expand-lg navbar-folded-hover" data-bs-theme="dark">
+  <aside class="navbar navbar-vertical navbar-expand-lg navbar-folded-hover navbar-floating" data-bs-theme="dark">
     <div class="container-fluid">
       <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#sidebar-menu" aria-controls="sidebar-menu" aria-expanded="false" aria-label="Toggle navigation">
         <span class="navbar-toggler-icon"></span>
@@ -104,6 +110,12 @@
         <span class="navbar-brand d-lg-none">ExpertPath Indonesia</span>
         <div class="navbar-nav flex-row order-md-last ms-auto">
           {% if user.is_authenticated %}
+          <div class="nav-item d-flex me-2">
+            <button type="button" id="tombol-tema" class="btn btn-action" data-url-tema="{% url 'tema' %}" aria-label="Ganti tema gelap/terang" title="Ganti tema gelap/terang">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon ikon-bulan" aria-hidden="true"><path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" /></svg>
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon ikon-matahari" aria-hidden="true"><path d="M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0" /><path d="M12 3l0 1" /><path d="M12 20l0 1" /><path d="M3 12l1 0" /><path d="M20 12l1 0" /><path d="M5.6 5.6l.7 .7" /><path d="M18.4 5.6l-.7 .7" /><path d="M5.6 18.4l.7 -.7" /><path d="M18.4 18.4l-.7 -.7" /></svg>
+            </button>
+          </div>
           <div class="nav-item d-none d-md-flex me-3">
             <span class="nav-link text-secondary">{{ user.username }}{% if peran %} · {{ peran }}{% endif %}</span>
           </div>

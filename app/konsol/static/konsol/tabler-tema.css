@@ -1,8 +1,10 @@
 /* Tema ExpertPath Indonesia di atas Tabler 1.8.1.
    Palet: navy #0b3d5c (primer) + kuning safety #f2b705 (aksen).
-   Sidebar Konsol memakai layout folded-hover bawaan Tabler
-   (navbar-folded-hover + data-bs-sidebar="folded-hover" di <html>):
-   bawaan terlipat jadi rel ikon, mengembang saat hover/fokus. */
+   Sidebar Konsol memakai layout vertical floating + folded-hover bawaan
+   Tabler (navbar-vertical navbar-floating + data-bs-sidebar="folded-hover"
+   dan data-bs-navbar-style="floating" di <html>): sidebar mengambang
+   (margin + sudut membulat, bukan menempel di alur halaman), bawaan
+   terlipat jadi rel ikon, mengembang saat hover/fokus. */
 
 /* Primer Tabler = navy ExpertPath. */
 :root {
@@ -61,6 +63,50 @@
 .page-title,
 h1 {
   color: #0b3d5c;
+}
+
+/* Sakelar tema di bar atas Konsol (#tombol-tema, di kiri nama pengguna):
+   di tema terang tampilkan bulan (klik → gelap), di tema gelap tampilkan
+   matahari (klik → terang). */
+#tombol-tema .ikon-matahari {
+  display: none;
+}
+html[data-bs-theme="dark"] #tombol-tema .ikon-matahari {
+  display: inline-block;
+}
+html[data-bs-theme="dark"] #tombol-tema .ikon-bulan {
+  display: none;
+}
+
+/* ---- Tema gelap ----
+   Warna-warna yang di-hardcode untuk tema terang di atas tidak terbaca
+   di latar gelap; ganti dengan warna terang di sini. Komponen Tabler
+   lainnya (kartu, tabel, formulir, lencana) sudah mengikuti
+   data-bs-theme="dark" bawaan Tabler. */
+html[data-bs-theme="dark"] {
+  --tblr-link-color: #8fc3e0;
+  --tblr-primary-lt: #14384e;
+  --tblr-primary-lt-rgb: 20, 56, 78;
+}
+html[data-bs-theme="dark"] .page-title,
+html[data-bs-theme="dark"] h1 {
+  color: #dbe7ee;
+}
+html[data-bs-theme="dark"] .kartu-ringkasan .card .angka {
+  color: #f2b705;
+}
+html[data-bs-theme="dark"] .lencana {
+  background: #14384e;
+  border-color: #1d4a63;
+  color: #dbe7ee;
+}
+html[data-bs-theme="dark"] .peringatan {
+  background: #3a2f00;
+  border-color: #8a6d00;
+  color: #ffe89a;
+}
+html[data-bs-theme="dark"] .galat {
+  color: #ff8a8a;
 }
 
 /* Kartu ringkasan dasbor: angka besar navy, garis kiri kuning. */

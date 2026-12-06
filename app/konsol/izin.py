@@ -62,3 +62,20 @@ def label_peran(user):
         return "Superuser"
     profil = profil_pengguna(user)
     return profil.peran if profil else "Tanpa peran"
+
+
+def tema_pengguna(user, sesi=None):
+    """Tema tersimpan pengguna login — server adalah sumber kebenaran.
+
+    Diambil dari baris Pengguna yang tertaut; bila akun belum punya baris
+    Pengguna (mis. superuser dari createsuperuser), dipakai sesi browser
+    di server. Bawaan: "terang".
+    """
+    if not user or not user.is_authenticated:
+        return Pengguna.Tema.TERANG
+    profil = profil_pengguna(user)
+    if profil is not None:
+        return profil.tema
+    if sesi is not None:
+        return sesi.get("tema", Pengguna.Tema.TERANG)
+    return Pengguna.Tema.TERANG
