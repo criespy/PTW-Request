@@ -1,5 +1,6 @@
 """
-Tampilan — warna tema dan nama perusahaan dari Pengaturan Sistem.
+Tampilan — warna tema, nama perusahaan, dan logo perusahaan dari
+Pengaturan Sistem.
 
 Satu-satunya sumber kebenaran untuk:
 - warna primer (kunci ``warna_primer``, bawaan navy ``#0b3d5c``),
@@ -8,7 +9,10 @@ Satu-satunya sumber kebenaran untuk:
 - nama perusahaan (kunci ``nama_perusahaan``, bawaan
   ``"ExpertPath Indonesia"`` — kunci yang sama sudah dipakai kop PDF
   sejak Slice 3, kini juga dipakai merek Konsol, halaman publik, dan
-  email).
+  email),
+- logo perusahaan (kunci ``logo_perusahaan``, bawaan kosong = tanda
+  merek "EP" — berkas gambar di ``MEDIA_ROOT/logo/``, dilayani view
+  publik ``logo-perusahaan``; SVG ditolak karena bisa membawa skrip).
 
 Template membaca nilai lewat prosesor konteks
 ``prosesor_tampilan`` (didaftarkan di ``config.settings``); kode
@@ -20,17 +24,34 @@ nilai lama) tidak pernah dirender — selalu jatuh ke bawaan.
 import re
 
 from django.core.exceptions import ValidationError
+from django.core.files.storage import default_storage
 from django.db import DatabaseError
+from django.urls import reverse
 
 KUNCI_WARNA_PRIMER = "warna_primer"
 KUNCI_WARNA_SEKUNDER = "warna_sekunder"
 KUNCI_NAMA_PERUSAHAAN = "nama_perusahaan"
+KUNCI_LOGO_PERUSAHAAN = "logo_perusahaan"
 
 WARNA_PRIMER_BAWAAN = "#0b3d5c"
 WARNA_SEKUNDER_BAWAAN = "#f2b705"
 NAMA_PERUSAHAAN_BAWAAN = "ExpertPath Indonesia"
 
 PANJANG_NAMA_MAKS = 100
+
+# Logo: maks. 2 MB, PNG/JPEG/WebP saja. SVG ditolak — berkas SVG bisa
+# membawa skrip aktif dan dilayani sebagai berkas tersendiri, jadi
+# tidak aman diterima dari unggahan admin.
+UKURAN_LOGO_MAKS = 2_000_000
+EKSTENSI_LOGO = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "webp": "image/webp"}
+# Tanda awal (magic bytes) tiap format — validasi isi, bukan hanya nama.
+TANDA_LOGO = {
+    "png": b"\x89PNG\r\n\x1a\n",
+    "jpg": b"\xff\xd8\xff",
+    "jpeg": b"\xff\xd8\xff",
+    "webp": b"RIFF",
+}
+DIREKTORI_LOGO = "logo"
 
 POLA_HEXA = re.compile(r"^#[0-9a-fA-F]{6}$")
 
@@ -73,7 +94,7 @@ def bersihkan_nama_perusahaan(nilai):
 
 
 def _baca_pengaturan():
-    """Baca ketiga kunci tampilan dalam satu query (dict kunci → nilai).
+    """Baca kunci tampilan dalam satu query (dict kunci → nilai).
 
     Bila tabel belum ada (mis. sebelum migrasi pertama) kembalikan
     dict kosong — pemanggil memakai bawaan, halaman tetap dirender.
@@ -87,6 +108,7 @@ def _baca_pengaturan():
                     KUNCI_WARNA_PRIMER,
                     KUNCI_WARNA_SEKUNDER,
                     KUNCI_NAMA_PERUSAHAAN,
+                    KUNCI_LOGO_PERUSAHAAN,
                 )
             ).values_list("kunci", "nilai")
         )
@@ -120,6 +142,109 @@ def baca_nama_perusahaan(nilai_tersimpan=None):
         return bersihkan_nama_perusahaan(nilai_tersimpan)
     except (ValidationError, TypeError):
         return NAMA_PERUSAHAAN_BAWAAN
+
+
+def _jalur_logo_valid(nilai):
+    """Apakah ``nilai`` jalur logo yang sah (``logo/logo.<ekstensi>``)?"""
+    if not isinstance(nilai, str):
+        return False
+    nilai = nilai.strip()
+    if "/" in nilai.rsplit("/", 1)[-1]:
+        return False
+    bagian = nilai.split("/")
+    if len(bagian) != 2 or bagian[0] != DIREKTORI_LOGO:
+        return False
+    nama, _, ekstensi = bagian[1].rpartition(".")
+    return bool(nama) and ekstensi.lower() in EKSTENSI_LOGO
+
+
+_TIDAK_DIBERIKAN = object()
+
+
+def baca_logo_perusahaan(nilai_tersimpan=_TIDAK_DIBERIKAN):
+    """Jalur relatif logo tersimpan yang sah dan berkasnya ada, atau "".
+
+    Kosong = tidak ada logo → template memakai tanda merek "EP".
+    """
+    if nilai_tersimpan is _TIDAK_DIBERIKAN:
+        nilai_tersimpan = _baca_pengaturan().get(KUNCI_LOGO_PERUSAHAAN)
+    if not _jalur_logo_valid(nilai_tersimpan):
+        return ""
+    jalur = nilai_tersimpan.strip()
+    if not default_storage.exists(jalur):
+        return ""
+    return jalur
+
+
+def url_logo_perusahaan(nilai_tersimpan=_TIDAK_DIBERIKAN):
+    """URL view publik logo (``/logo-perusahaan/``), atau "" bila kosong."""
+    if baca_logo_perusahaan(nilai_tersimpan):
+        return reverse("logo-perusahaan")
+    return ""
+
+
+def validasi_berkas_logo(berkas):
+    """Validasi berkas logo unggahan, atau ValidationError.
+
+    Ekstensi PNG/JPG/WebP, isi cocok dengan tanda awal format, ukuran
+    maks. 2 MB. SVG ditolak (bisa membawa skrip aktif).
+    """
+    if berkas is None:
+        raise ValidationError("Pilih berkas logo.")
+    nama = (getattr(berkas, "name", "") or "").strip()
+    ekstensi = nama.rsplit(".", 1)[-1].lower() if "." in nama else ""
+    if ekstensi not in EKSTENSI_LOGO:
+        raise ValidationError(
+            "Logo harus PNG, JPG, atau WebP. SVG tidak diterima."
+        )
+    if berkas.size > UKURAN_LOGO_MAKS:
+        raise ValidationError(
+            f"Logo maks. {UKURAN_LOGO_MAKS // 1_000_000} MB."
+        )
+    awal = berkas.read(12)
+    berkas.seek(0)
+    tanda = TANDA_LOGO[ekstensi]
+    if not awal.startswith(tanda):
+        raise ValidationError("Berkas bukan gambar yang valid.")
+    if ekstensi == "webp" and awal[8:12] != b"WEBP":
+        raise ValidationError("Berkas bukan gambar WebP yang valid.")
+    return berkas
+
+
+def simpan_logo_perusahaan(berkas, diubah_oleh=""):
+    """Simpan logo unggahan (sudah tervalidasi) sebagai logo/logo.<ext>.
+
+    Nama berkas tetap sehingga unggah ulang menimpa logo lama; logo
+    lama dengan ekstensi lain dihapus. Mengembalikan jalur relatif.
+    """
+    from permohonan.models import PengaturanSistem
+
+    validasi_berkas_logo(berkas)
+    ekstensi = berkas.name.rsplit(".", 1)[-1].lower()
+    jalur_baru = f"{DIREKTORI_LOGO}/logo.{ekstensi}"
+    logo_lama = baca_logo_perusahaan()
+    if logo_lama and logo_lama != jalur_baru and default_storage.exists(logo_lama):
+        default_storage.delete(logo_lama)
+    if default_storage.exists(jalur_baru):
+        default_storage.delete(jalur_baru)
+    default_storage.save(jalur_baru, berkas)
+    PengaturanSistem.objects.update_or_create(
+        kunci=KUNCI_LOGO_PERUSAHAAN,
+        defaults={"nilai": jalur_baru, "diubah_oleh": diubah_oleh},
+    )
+    return jalur_baru
+
+
+def hapus_logo_perusahaan():
+    """Hapus berkas logo dan kosongkan pengaturannya (kembali ke "EP")."""
+    from permohonan.models import PengaturanSistem
+
+    logo = baca_logo_perusahaan()
+    if logo and default_storage.exists(logo):
+        default_storage.delete(logo)
+    PengaturanSistem.objects.update_or_create(
+        kunci=KUNCI_LOGO_PERUSAHAAN, defaults={"nilai": ""}
+    )
 
 
 def _hex_ke_rgb(nilai_hex):
@@ -164,6 +289,9 @@ def konteks_tampilan():
         "warna_sekunder_rgb": _rgb_teks(sekunder),
         "nama_perusahaan": baca_nama_perusahaan(
             tersimpan.get(KUNCI_NAMA_PERUSAHAAN)
+        ),
+        "logo_perusahaan": url_logo_perusahaan(
+            tersimpan.get(KUNCI_LOGO_PERUSAHAAN)
         ),
     }
 

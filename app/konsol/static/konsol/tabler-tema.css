@@ -69,7 +69,7 @@ h1 {
   color: var(--warna-primer, #0b3d5c);
 }
 
-/* Sakelar tema di bar atas Konsol (#tombol-tema, di kiri nama pengguna):
+/* Sakelar tema di footer sidebar Konsol (#tombol-tema, di kiri nama pengguna):
    di tema terang tampilkan bulan (klik → gelap), di tema gelap tampilkan
    matahari (klik → terang). */
 #tombol-tema .ikon-matahari {
@@ -173,4 +173,19 @@ html[data-bs-theme="dark"] .galat {
   color: color-mix(in srgb, var(--warna-primer, #0b3d5c) 65%, black);
   font-weight: 800;
   font-size: 0.9rem;
+}
+
+/* Logo perusahaan unggahan (Pengaturan Tampilan): tinggi dibatasi,
+   lebar mengikuti rasio asli — tidak pernah diregang. */
+.logo-perusahaan {
+  height: 2rem;
+  width: auto;
+  max-width: 8rem;
+  flex-shrink: 0;
+  object-fit: contain;
+  border-radius: 0.375rem;
+}
+.logo-perusahaan-besar {
+  height: 3rem;
+  max-width: 12rem;
 }

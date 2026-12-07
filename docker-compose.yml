@@ -43,8 +43,13 @@ services:
       DJANGO_SUPERUSER_USERNAME: ${DJANGO_SUPERUSER_USERNAME:-}
       DJANGO_SUPERUSER_EMAIL: ${DJANGO_SUPERUSER_EMAIL:-}
       DJANGO_SUPERUSER_PASSWORD: ${DJANGO_SUPERUSER_PASSWORD:-}
+    volumes:
+      # Logo unggahan (MEDIA_ROOT=/app/media) harus selamat dari
+      # recreate container — tanpa volume ini logo hilang tiap deploy.
+      - media_data:/app/media
     ports:
       - "127.0.0.1:8000:8000"
 
 volumes:
   postgres_data:
+  media_data:

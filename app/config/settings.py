@@ -134,6 +134,13 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# Unggahan logo perusahaan (Pengaturan Tampilan): satu berkas di
+# MEDIA_ROOT/logo/. Dilayani view publik `logo-perusahaan` (bukan
+# WhiteNoise — WhiteNoise hanya melayani staticfiles); direktori ini
+# harus volume persisten di produksi (lihat docker-compose.yml).
+MEDIA_URL = "media/"
+MEDIA_ROOT = BASE_DIR / "media"
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {

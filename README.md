@@ -56,14 +56,19 @@ masih tahap berikutnya, v1.1).
 - **APD Lainnya bisa diketik**: bila APD "Others" dipilih, kolom teks
   muncul; teks tersimpan sebagai snapshot `Lainnya: <teks>` pada
   daftar APD permit. Memilih Lainnya tanpa teks ditolak validasi.
-- **Pengaturan Tampilan — warna tema + nama perusahaan** (superuser,
+- **Pengaturan Tampilan — warna tema + nama perusahaan + logo** (superuser,
   Konsol → Pengaturan Tampilan, atau Pengaturan Sistem):
   warna primer (`warna_primer`, bawaan navy `#0b3d5c`) dan warna
   sekunder (`warna_sekunder`, bawaan kuning safety `#f2b705`) —
   masing-masing pemilih warna + kolom teks hex, divalidasi server
   sebagai `#RRGGBB` — serta nama perusahaan (`nama_perusahaan`,
   bawaan "ExpertPath Indonesia", maks. 100 karakter, tanpa HTML).
-  Ketiganya tersimpan di `pengaturan_sistem` dan langsung dipakai
+  Logo perusahaan (`logo_perusahaan`) diunggah di halaman yang sama
+  (PNG/JPG/WebP, maks. 2 MB, SVG ditolak; satu berkas
+  `media/logo/logo.<ext>`, dilayani view publik `/logo-perusahaan/`,
+  bisa dihapus kembali ke tanda EP) dan menggantikan tanda EP di
+  sidebar Konsol, halaman masuk, dan halaman publik. Ketiganya
+  tersimpan di `pengaturan_sistem` dan langsung dipakai
   semua halaman (Konsol, login, pengajuan, detail, penutupan,
   persetujuan), merek/nama perusahaan di email (subjek + isi email
   uji, penutup semua email PTW, nama tampil pengirim) dan kop PDF
@@ -178,19 +183,14 @@ masih tahap berikutnya, v1.1).
   repo (`app/konsol/static/tabler/` — hanya `tabler.min.css`,
   `tabler.min.js`, `tabler-theme.min.js`, tanpa CDN; lihat
   `README.md` di direktori itu untuk cara memperbarui).
-- **Sidebar terlipat saat hover (folded-hover) sebagai bawaan**:
-  sidebar Konsol terlipat menjadi rel ikon dan mengembang saat
-  di-hover atau difokuskan keyboard (`navbar-folded-hover` +
-  `data-bs-sidebar="folded-hover"` di `<html>`, bawaan Tabler);
-  tombol pin di area merek bisa mengunci sidebar tetap terbuka,
-  pilihan tersimpan di browser. Di bawah breakpoint `lg`, sidebar
-  berperilaku seperti biasa (tombol hamburger). Halaman publik
-  (`/ajukan/`, detail permit) tidak punya sidebar — hanya navbar atas.
-- **Layout vertical floating**: sidebar Konsol mengambang
-  (`navbar-floating` + `data-bs-navbar-style="floating"` di `<html>`) —
-  ada margin dan sudut membulat, tidak lagi menempel di alur halaman —
-  sambil tetap folded-hover.
-- **Sakelar tema gelap/terang di bar atas Konsol**, di kiri nama
+- **Layout vertical floating, ala Tabler standar**: sidebar Konsol
+  mengambang (`navbar-floating` +
+  `data-bs-navbar-style="floating"` di `<html>`) — ada margin dan
+  sudut membulat, tidak lagi menempel di alur halaman. Tidak ada lagi
+  bar atas horizontal: sakelar tema, nama pengguna, dan tombol Keluar
+  semuanya di footer sidebar. Folded-hover sudah dilepas (pilihan
+  Aries, head 67b652e) — sidebar tidak lagi terlipat jadi rel ikon.
+- **Sakelar tema gelap/terang di footer sidebar Konsol**, di kiri nama
   pengguna (ikon bulan di tema terang, matahari di tema gelap). Klik
   mengganti tema seketika; pilihan tersimpan di localStorage peramban
   (dibaca `tabler-theme.min.js` sebelum render, jadi tidak ada kilat
@@ -210,8 +210,8 @@ masih tahap berikutnya, v1.1).
   `app/konsol/static/konsol/tabler.js` (tanpa mengubah markup server);
   kelas lama (`.tombol`, `.lencana`, `.peringatan`) tetap didukung
   sebagai alias di `tabler-tema.css`. CSS lama `gaya.css` dihapus.
-- **Pengujian**: 159 uji, 158 lolos — satu-satunya yang gagal adalah
-  uji dasbor yang sudah gagal sebelumnya dan bergantung akhir pekan.
+- **Pengujian**: 188 uji, semua lolos — termasuk uji dasbor yang
+  bergantung akhir pekan (lolos di hari kerja).
 
 ## Slice 2 — yang baru di repo ini
 

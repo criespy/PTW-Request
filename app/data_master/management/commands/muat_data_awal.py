@@ -53,6 +53,7 @@ PENGATURAN_AWAL = [
     ("nama_perusahaan", "ExpertPath Indonesia", "Nama perusahaan — merek Konsol, halaman publik, kop PDF izin, dan email"),
     ("warna_primer", "#0b3d5c", "Warna primer tema (hex #RRGGBB) — bawaan navy; diubah lewat Pengaturan Tampilan"),
     ("warna_sekunder", "#f2b705", "Warna sekunder tema (hex #RRGGBB) — bawaan kuning safety; diubah lewat Pengaturan Tampilan"),
+    ("logo_perusahaan", "", "Logo perusahaan (jalur relatif di media/logo/) — kosong = tanda EP; diubah lewat Pengaturan Tampilan"),
     ("ldap_aktif", "false", "Opsi LDAP: false = semua login lokal; aktifkan di tahap LDAP"),
     ("ldap_server_url", "", "Alamat server LDAP — isi saat aktivasi LDAP"),
     ("ldap_base_dn", "", "Base DN pencarian pengguna LDAP — isi saat aktivasi LDAP"),

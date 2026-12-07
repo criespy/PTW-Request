@@ -31,8 +31,8 @@
     });
   });
 
-  // Sakelar tema gelap/terang di bar atas Konsol (#tombol-tema, di kiri
-  // nama pengguna). Klik mengganti tema seketika, menyimpannya di
+  // Sakelar tema gelap/terang di footer sidebar Konsol (#tombol-tema, di
+  // kiri nama pengguna). Klik mengganti tema seketika, menyimpannya di
   // localStorage peramban (dibaca tabler-theme.min.js sebelum render,
   // jadi tidak ada kilat tema salah) DAN ke server lewat /konsol/tema/
   // bila login — server menang saat login berikutnya.

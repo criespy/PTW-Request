@@ -21,7 +21,7 @@ class UjiTema(TestCase):
         self.hse = buat_akun("hseuser", Pengguna.Peran.HSE)
 
     def test_tombol_tema_di_kiri_nama_pengguna(self):
-        """Tombol tema ada di bar atas, sebelum (di kiri) nama pengguna."""
+        """Tombol tema ada di footer sidebar, sebelum (di kiri) nama pengguna."""
         self.client.force_login(self.hse)
         tanggapan = self.client.get(reverse("beranda"))
         self.assertEqual(tanggapan.status_code, 200)
@@ -29,9 +29,22 @@ class UjiTema(TestCase):
         self.assertIn('id="tombol-tema"', isi)
         self.assertIn('data-url-tema="/konsol/tema/"', isi)
         # Nama pengguna juga tampil di footer sidebar; periksa urutan di
-        # dalam <header> bar atas saja.
-        kepala = isi[isi.index("<header") : isi.index("</header>")]
-        self.assertLess(kepala.index("tombol-tema"), kepala.index("hseuser"))
+        # dalam <aside> sidebar saja.
+        bilah = isi[isi.index("<aside") : isi.index("</aside>")]
+        self.assertLess(bilah.index("tombol-tema"), bilah.index("hseuser"))
+
+    def test_tanpa_bar_atas_horizontal(self):
+        """Tidak ada lagi bar atas horizontal di Konsol: tombol tema,
+        nama pengguna, dan tombol Keluar semuanya di dalam sidebar."""
+        self.client.force_login(self.hse)
+        tanggapan = self.client.get(reverse("beranda"))
+        isi = tanggapan.content.decode("utf-8")
+        self.assertNotIn("<header", isi)
+        bilah = isi[isi.index("<aside") : isi.index("</aside>")]
+        self.assertIn('id="tombol-tema"', bilah)
+        self.assertIn("hseuser", bilah)
+        self.assertIn("Keluar", bilah)
+        self.assertIn('action="/keluar/"', bilah)
 
     def test_layout_vertical_tanpa_folded_hover(self):
         """Sidebar vertikal mengambang, folded-hover sudah dilepas

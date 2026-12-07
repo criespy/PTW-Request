@@ -26,7 +26,7 @@
       </button>
       <h1 class="navbar-brand navbar-brand-autodark">
         <a href="{% url 'beranda' %}" class="d-flex align-items-center gap-2 text-decoration-none">
-          <span class="merek-kotak">EP</span>
+          {% if logo_perusahaan %}<img src="{{ logo_perusahaan }}" alt="{{ nama_perusahaan }}" class="logo-perusahaan">{% else %}<span class="merek-kotak">EP</span>{% endif %}
           <span class="nav-link-title text-white">{{ nama_perusahaan }}</span>
         </a>
         <button type="button" class="btn btn-action btn-sm" data-bs-toggle="sidebar-folded" aria-pressed="false" aria-label="Pin sidebar">
@@ -101,42 +101,22 @@
       </div>
       <div class="navbar-footer">
         {% if user.is_authenticated %}
-        <ul class="navbar-nav">
-          <li class="nav-item">
-            <span class="nav-link">
-              <span class="avatar avatar-sm">{{ user.username|slice:":2"|upper }}</span>
-              <span class="nav-link-title">{{ user.username }}{% if peran %} <span class="small text-secondary d-block">{{ peran }}</span>{% endif %}</span>
-            </span>
-          </li>
-        </ul>
+        <div class="d-flex align-items-center gap-2">
+          <button type="button" id="tombol-tema" class="btn btn-action flex-shrink-0" data-url-tema="{% url 'tema' %}" aria-label="Ganti tema gelap/terang" title="Ganti tema gelap/terang">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon ikon-bulan" aria-hidden="true"><path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" /></svg>
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon ikon-matahari" aria-hidden="true"><path d="M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0" /><path d="M12 3l0 1" /><path d="M12 20l0 1" /><path d="M3 12l1 0" /><path d="M20 12l1 0" /><path d="M5.6 5.6l.7 .7" /><path d="M18.4 5.6l-.7 .7" /><path d="M5.6 18.4l.7 -.7" /><path d="M18.4 18.4l-.7 -.7" /></svg>
+          </button>
+          <span class="avatar avatar-sm flex-shrink-0">{{ user.username|slice:":2"|upper }}</span>
+          <span class="nav-link-title">{{ user.username }}{% if peran %} <span class="small text-secondary d-block">{{ peran }}</span>{% endif %}</span>
+        </div>
+        <form method="post" action="{% url 'keluar' %}" class="mt-2">
+          {% csrf_token %}<button type="submit" class="btn btn-outline-primary btn-sm w-100">Keluar</button>
+        </form>
         {% endif %}
       </div>
     </div>
   </aside>
   <div class="page-wrapper">
-    <header class="navbar navbar-expand-md d-print-none">
-      <div class="container-xl">
-        <span class="navbar-brand d-lg-none">{{ nama_perusahaan }}</span>
-        <div class="navbar-nav flex-row order-md-last ms-auto">
-          {% if user.is_authenticated %}
-          <div class="nav-item d-flex me-2">
-            <button type="button" id="tombol-tema" class="btn btn-action" data-url-tema="{% url 'tema' %}" aria-label="Ganti tema gelap/terang" title="Ganti tema gelap/terang">
-              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon ikon-bulan" aria-hidden="true"><path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" /></svg>
-              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon ikon-matahari" aria-hidden="true"><path d="M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0" /><path d="M12 3l0 1" /><path d="M12 20l0 1" /><path d="M3 12l1 0" /><path d="M20 12l1 0" /><path d="M5.6 5.6l.7 .7" /><path d="M18.4 5.6l-.7 .7" /><path d="M5.6 18.4l.7 -.7" /><path d="M18.4 18.4l-.7 -.7" /></svg>
-            </button>
-          </div>
-          <div class="nav-item d-none d-md-flex me-3">
-            <span class="nav-link text-secondary">{{ user.username }}{% if peran %} · {{ peran }}{% endif %}</span>
-          </div>
-          <div class="nav-item">
-            <form method="post" action="{% url 'keluar' %}">
-              {% csrf_token %}<button type="submit" class="btn btn-outline-primary btn-sm">Keluar</button>
-            </form>
-          </div>
-          {% endif %}
-        </div>
-      </div>
-    </header>
     <main class="page-body" id="konten">
       <div class="container-xl">
         {% if messages %}

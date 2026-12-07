@@ -9,7 +9,8 @@ from django.contrib import messages
 from django.contrib.auth import logout as keluar_sesi
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.contrib.auth.views import LoginView
-from django.http import JsonResponse
+from django.core.files.storage import default_storage
+from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -51,15 +52,20 @@ from permohonan.models import (
 )
 from permohonan.pdf import render_pdf_izin
 from permohonan.tampilan import (
+    EKSTENSI_LOGO,
+    baca_logo_perusahaan,
     baca_nama_perusahaan,
     baca_warna_primer,
     baca_warna_sekunder,
+    hapus_logo_perusahaan,
+    simpan_logo_perusahaan,
     simpan_tampilan,
 )
 from .forms import (
     DAFTAR_MASTER,
     FORMULIR_MASTER,
     FormulirEmail,
+    FormulirLogo,
     FormulirPengaturan,
     FormulirTampilan,
     buat_formulir_master,
@@ -127,6 +133,29 @@ def beranda_akar(request):
     return redirect("masuk")
 
 
+class LogoPerusahaan(View):
+    """Layani berkas logo perusahaan (publik, tanpa login).
+
+    Halaman masuk membutuhkannya sebelum login. Hanya berkas yang
+    tersimpan lewat Pengaturan Tampilan yang dilayani — jalurnya
+    divalidasi di ``baca_logo_perusahaan`` (``logo/logo.<ext>`` dan
+    berkas ada), jadi tidak ada path traversal. Bukan WhiteNoise:
+    WhiteNoise hanya melayani staticfiles, bukan unggahan.
+    """
+
+    def get(self, request):
+        jalur = baca_logo_perusahaan()
+        if not jalur:
+            raise Http404("Belum ada logo.")
+        ekstensi = jalur.rsplit(".", 1)[-1].lower()
+        tanggapan = FileResponse(
+            default_storage.open(jalur, "rb"),
+            content_type=EKSTENSI_LOGO[ekstensi],
+        )
+        tanggapan["Cache-Control"] = "public, max-age=86400"
+        return tanggapan
+
+
 def keluar(request):
     """Keluar (POST) — GET menampilkan konfirmasi."""
     if request.method == "POST":
@@ -139,7 +168,7 @@ def keluar(request):
 class SimpanTema(KonsolMixin, View):
     """Simpan preferensi tema gelap/terang pengguna (server).
 
-    Dipanggil tombol tema di bar atas Konsol. GET mengembalikan tema
+    Dipanggil tombol tema di footer sidebar Konsol. GET mengembalikan tema
     tersimpan saat ini; POST JSON {"tema": "terang"|"gelap"} menyimpannya
     ke baris Pengguna (atau sesi server bila akun belum punya baris
     Pengguna). Server adalah sumber kebenaran: saat login, tema server
@@ -505,12 +534,17 @@ class PengaturanEmail(SuperuserMixin, TemplateView):
 
 
 class PengaturanTampilan(SuperuserMixin, TemplateView):
-    """Warna tema + nama perusahaan — superuser saja (403 untuk HSE).
+    """Warna tema + nama perusahaan + logo — superuser saja (403 untuk HSE).
 
-    Satu halaman untuk ketiga kunci tampilan (warna_primer,
-    warna_sekunder, nama_perusahaan). Disimpan ke pengaturan_sistem
+    Satu halaman untuk kunci tampilan (warna_primer, warna_sekunder,
+    nama_perusahaan, logo_perusahaan). Disimpan ke pengaturan_sistem
     dan langsung dipakai semua halaman/email/PDF berikutnya — tanpa
-    redeploy atau restart. Validasi hex/nama ada di FormulirTampilan.
+    redeploy atau restart. Validasi hex/nama ada di FormulirTampilan;
+    validasi logo ada di FormulirLogo.
+
+    POST dibedakan lewat ``aksi``: kosong = simpan warna/nama,
+    ``unggah-logo`` = unggah berkas logo, ``hapus-logo`` = hapus logo
+    (kembali ke tanda "EP").
     """
 
     template_name = "konsol/pengaturan_tampilan.html"
@@ -524,9 +558,28 @@ class PengaturanTampilan(SuperuserMixin, TemplateView):
                 "nama_perusahaan": baca_nama_perusahaan(),
             }
         )
+        konteks["form_logo"] = kwargs.get("form_logo") or FormulirLogo()
+        konteks["logo_ada"] = bool(baca_logo_perusahaan())
         return konteks
 
     def post(self, request, *args, **kwargs):
+        aksi = request.POST.get("aksi", "")
+        if aksi == "hapus-logo":
+            hapus_logo_perusahaan()
+            messages.success(request, "Logo dihapus; merek kembali ke EP.")
+            return redirect("pengaturan-tampilan")
+        if aksi == "unggah-logo":
+            form_logo = FormulirLogo(request.POST, request.FILES)
+            if not form_logo.is_valid():
+                return self.render_to_response(
+                    self.get_context_data(form_logo=form_logo)
+                )
+            simpan_logo_perusahaan(
+                form_logo.cleaned_data["logo"],
+                diubah_oleh=request.user.get_username(),
+            )
+            messages.success(request, "Logo perusahaan disimpan.")
+            return redirect("pengaturan-tampilan")
         form = FormulirTampilan(request.POST)
         if not form.is_valid():
             return self.render_to_response(

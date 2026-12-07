@@ -22,6 +22,7 @@ from permohonan.tampilan import (
     KUNCI_WARNA_SEKUNDER,
     bersihkan_nama_perusahaan,
     bersihkan_warna,
+    validasi_berkas_logo,
 )
 
 # (model, field yang bisa diubah admin)
@@ -246,6 +247,25 @@ class FormulirTampilan(forms.Form):
         return bersihkan_nama_perusahaan(
             self.cleaned_data.get("nama_perusahaan")
         )
+
+
+class FormulirLogo(forms.Form):
+    """Unggah logo perusahaan (Pengaturan Tampilan, superuser saja).
+
+    Disimpan sebagai satu berkas ``logo/logo.<ext>`` di MEDIA_ROOT;
+    unggah ulang menimpa logo lama. Validasi isi (tanda awal format,
+    ukuran) ada di ``validasi_berkas_logo`` — SVG ditolak.
+    """
+
+    logo = forms.FileField(
+        label="Logo Perusahaan",
+        help_text="PNG, JPG, atau WebP, maks. 2 MB. SVG tidak diterima. "
+        "Logo tampil di sidebar Konsol, halaman masuk, dan halaman publik "
+        "menggantikan tanda EP.",
+    )
+
+    def clean_logo(self):
+        return validasi_berkas_logo(self.cleaned_data.get("logo"))
 
 
 class FormulirEmail(forms.Form):

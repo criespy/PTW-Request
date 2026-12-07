@@ -16,7 +16,7 @@
     <div class="container-xl">
       <h1 class="navbar-brand navbar-brand-autodark">
         <a href="{% url 'ajukan' %}" class="d-flex align-items-center gap-2 text-decoration-none">
-          <span class="merek-kotak">EP</span>
+          {% if logo_perusahaan %}<img src="{{ logo_perusahaan }}" alt="{{ nama_perusahaan }}" class="logo-perusahaan">{% else %}<span class="merek-kotak">EP</span>{% endif %}
           <span>{{ nama_perusahaan }} <span class="text-secondary fw-normal small">Sistem Manajemen Permit</span></span>
         </a>
       </h1>
