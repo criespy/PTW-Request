@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block judul %}Konsol Admin{% endblock %} — ExpertPath Indonesia</title>
+  <title>{% block judul %}Konsol Admin{% endblock %} — {{ nama_perusahaan }}</title>
   {% if user.is_authenticated %}
   <!-- Tema server diutamakan atas localStorage peramban: tulis pilihan tersimpan
      ke localStorage SEBELUM tabler-theme.min.js membacanya -->
@@ -12,6 +12,10 @@
   <script src="{% static 'tabler/tabler-theme.min.js' %}"></script>
   <link rel="stylesheet" href="{% static 'tabler/tabler.min.css' %}">
   <link rel="stylesheet" href="{% static 'konsol/tabler-tema.css' %}">
+  {# Warna tema dari Pengaturan Sistem (superuser): --warna-primer /
+     --warna-sekunder ditulis di sini; tabler-tema.css memakainya
+     lewat var() dengan bawaan navy/kuning bila belum ada pengaturan. #}
+  <style>:root{--warna-primer:{{ warna_primer }};--warna-primer-rgb:{{ warna_primer_rgb }};--warna-primer-terang-rgb:{{ warna_primer_terang_rgb }};--warna-primer-gelap-rgb:{{ warna_primer_gelap_rgb }};--warna-sekunder:{{ warna_sekunder }};--warna-sekunder-rgb:{{ warna_sekunder_rgb }};}</style>
 </head>
 <body>
 <div class="page">
@@ -23,7 +27,7 @@
       <h1 class="navbar-brand navbar-brand-autodark">
         <a href="{% url 'beranda' %}" class="d-flex align-items-center gap-2 text-decoration-none">
           <span class="merek-kotak">EP</span>
-          <span class="nav-link-title text-white">ExpertPath Indonesia</span>
+          <span class="nav-link-title text-white">{{ nama_perusahaan }}</span>
         </a>
         <button type="button" class="btn btn-action btn-sm" data-bs-toggle="sidebar-folded" aria-pressed="false" aria-label="Pin sidebar">
           <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon" aria-hidden="true"><path d="M9 4h6l1 7 3 3v2H5v-2l3-3z" /><path d="M12 16v5" /></svg>
@@ -68,6 +72,12 @@
           </li>
           {% if user.is_superuser %}
           <li class="nav-item">
+            <a class="nav-link" href="{% url 'pengaturan-tampilan' %}">
+              <span class="nav-link-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon" aria-hidden="true"><path d="M12 21a9 9 0 1 1 0 -18a9 8 0 0 1 9 8a4.5 4 0 0 1 -4.5 4.5h-2.5a2 2 0 0 0 -1 3.75a1.3 1.3 0 0 1 -1 2.25" /><path d="M8.5 10.5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" /><path d="M12.5 7.5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" /><path d="M16.5 10.5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" /></svg></span>
+              <span class="nav-link-title">Pengaturan Tampilan</span>
+            </a>
+          </li>
+          <li class="nav-item">
             <a class="nav-link" href="{% url 'pengaturan-email' %}">
               <span class="nav-link-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10z" /><path d="M3 7l9 6l9 -6" /></svg></span>
               <span class="nav-link-title">Pengaturan Email</span>
@@ -106,7 +116,7 @@
   <div class="page-wrapper">
     <header class="navbar navbar-expand-md d-print-none">
       <div class="container-xl">
-        <span class="navbar-brand d-lg-none">ExpertPath Indonesia</span>
+        <span class="navbar-brand d-lg-none">{{ nama_perusahaan }}</span>
         <div class="navbar-nav flex-row order-md-last ms-auto">
           {% if user.is_authenticated %}
           <div class="nav-item d-flex me-2">
@@ -140,7 +150,7 @@
         <div class="row text-center align-items-center">
           <div class="col-12 col-lg-auto mt-3 mt-lg-0">
             <ul class="list-inline list-inline-dots mb-0">
-              <li class="list-inline-item">ExpertPath Indonesia — Sistem Manajemen Permit</li>
+              <li class="list-inline-item">{{ nama_perusahaan }} — Sistem Manajemen Permit</li>
             </ul>
           </div>
         </div>

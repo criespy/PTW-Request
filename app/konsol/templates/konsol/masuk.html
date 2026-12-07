@@ -3,17 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Masuk — ExpertPath Indonesia</title>
+  <title>Masuk — {{ nama_perusahaan }}</title>
   <script src="{% static 'tabler/tabler-theme.min.js' %}"></script>
   <link rel="stylesheet" href="{% static 'tabler/tabler.min.css' %}">
   <link rel="stylesheet" href="{% static 'konsol/tabler-tema.css' %}">
+  {# Warna tema dari Pengaturan Sistem (lihat konsol/base.html). #}
+  <style>:root{--warna-primer:{{ warna_primer }};--warna-primer-rgb:{{ warna_primer_rgb }};--warna-primer-terang-rgb:{{ warna_primer_terang_rgb }};--warna-primer-gelap-rgb:{{ warna_primer_gelap_rgb }};--warna-sekunder:{{ warna_sekunder }};--warna-sekunder-rgb:{{ warna_sekunder_rgb }};}</style>
 </head>
 <body class="d-flex flex-column">
 <div class="page page-center">
   <div class="container container-tight py-4">
     <div class="text-center mb-4">
       <span class="merek-kotak" style="width: 3rem; height: 3rem; font-size: 1.3rem;">EP</span>
-      <h1 class="mt-3">ExpertPath Indonesia</h1>
+      <h1 class="mt-3">{{ nama_perusahaan }}</h1>
       <p class="text-secondary">Sistem Manajemen Permit — Konsol Admin</p>
       <p class="text-secondary small">Login yang sama dengan Dasbor.</p>
     </div>

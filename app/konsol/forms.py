@@ -16,6 +16,13 @@ from data_master.models import (
     Perusahaan,
 )
 from permohonan.models import PengaturanSistem
+from permohonan.tampilan import (
+    KUNCI_NAMA_PERUSAHAAN,
+    KUNCI_WARNA_PRIMER,
+    KUNCI_WARNA_SEKUNDER,
+    bersihkan_nama_perusahaan,
+    bersihkan_warna,
+)
 
 # (model, field yang bisa diubah admin)
 FORMULIR_MASTER = {
@@ -161,12 +168,84 @@ DAFTAR_MASTER = {
 
 
 class FormulirPengaturan(forms.ModelForm):
-    """Ubah nilai satu kunci pengaturan sistem (superuser saja)."""
+    """Ubah nilai satu kunci pengaturan sistem (superuser saja).
+
+    Kunci tampilan (warna primer/sekunder, nama perusahaan) divalidasi
+    seperti di FormulirTampilan — nilai tidak valid tidak pernah
+    tersimpan, jadi halaman selalu merender warna/nama yang benar.
+    """
 
     class Meta:
         model = PengaturanSistem
         fields = ["nilai", "deskripsi"]
         widgets = {"nilai": forms.TextInput(attrs={"size": 60})}
+
+    def clean_nilai(self):
+        nilai = self.cleaned_data.get("nilai", "")
+        kunci = self.instance.kunci if self.instance else ""
+        if kunci in (KUNCI_WARNA_PRIMER, KUNCI_WARNA_SEKUNDER):
+            return bersihkan_warna(nilai)
+        if kunci == KUNCI_NAMA_PERUSAHAAN:
+            return bersihkan_nama_perusahaan(nilai)
+        return nilai
+
+
+class FormulirTampilan(forms.Form):
+    """Warna tema + nama perusahaan (Pengaturan Sistem, superuser saja).
+
+    Disimpan sebagai tiga kunci pengaturan_sistem (warna_primer,
+    warna_sekunder, nama_perusahaan) — tanpa migrasi, tanpa redeploy.
+    Template merender pemilih warna (``<input type="color">``) di
+    samping kolom teks hex; keduanya disinkronkan JavaScript di
+    halaman, tetapi validasi yang menentukan adalah di server sini.
+    """
+
+    warna_primer = forms.CharField(
+        max_length=7,
+        label="Warna Primer",
+        help_text="Kode hex 6 digit, contoh #0b3d5c (bawaan: navy). "
+        "Dipakai tombol/lencana primer, tautan, judul, dan sidebar.",
+        widget=forms.TextInput(
+            attrs={
+                "placeholder": "#0b3d5c",
+                "inputmode": "text",
+                "autocomplete": "off",
+                "spellcheck": "false",
+            }
+        ),
+    )
+    warna_sekunder = forms.CharField(
+        max_length=7,
+        label="Warna Sekunder",
+        help_text="Kode hex 6 digit, contoh #f2b705 (bawaan: kuning "
+        "safety). Dipakai tombol utama dan aksen merek.",
+        widget=forms.TextInput(
+            attrs={
+                "placeholder": "#f2b705",
+                "inputmode": "text",
+                "autocomplete": "off",
+                "spellcheck": "false",
+            }
+        ),
+    )
+    nama_perusahaan = forms.CharField(
+        max_length=100,
+        label="Nama Perusahaan",
+        help_text="Merek di Konsol, halaman publik, kop PDF, dan email. "
+        "Maks. 100 karakter, tanpa <, >, \" atau baris baru.",
+        widget=forms.TextInput(attrs={"size": 60, "autocomplete": "off"}),
+    )
+
+    def clean_warna_primer(self):
+        return bersihkan_warna(self.cleaned_data.get("warna_primer"))
+
+    def clean_warna_sekunder(self):
+        return bersihkan_warna(self.cleaned_data.get("warna_sekunder"))
+
+    def clean_nama_perusahaan(self):
+        return bersihkan_nama_perusahaan(
+            self.cleaned_data.get("nama_perusahaan")
+        )
 
 
 class FormulirEmail(forms.Form):

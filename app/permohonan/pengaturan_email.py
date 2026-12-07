@@ -24,6 +24,7 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
 from permohonan.models import PengaturanSistem
+from permohonan.tampilan import baca_nama_perusahaan, format_pengirim
 
 logger = logging.getLogger(__name__)
 
@@ -217,14 +218,14 @@ def kirim_email_uji(penerima):
     try:
         koneksi = koneksi_smtp_dari_pengaturan()
         pesan = EmailMessage(
-            subject="Uji Email — Sistem Manajemen Permit",
+            subject=f"Uji Email — {baca_nama_perusahaan()}",
             body=(
                 "Ini email uji dari Sistem Manajemen Permit "
-                "ExpertPath Indonesia.\n\n"
+                f"{baca_nama_perusahaan()}.\n\n"
                 "Bila Anda menerima email ini, parameter SMTP di "
                 "Pengaturan Email sudah benar."
             ),
-            from_email=pengirim or None,
+            from_email=format_pengirim(pengirim),
             to=[penerima],
             reply_to=[cfg["balas_ke"]] if cfg["balas_ke"] else None,
             connection=koneksi,

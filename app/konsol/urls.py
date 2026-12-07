@@ -45,6 +45,11 @@ urlpatterns = [
         name="pengaturan-ubah",
     ),
     path(
+        "konsol/pengaturan-tampilan/",
+        views.PengaturanTampilan.as_view(),
+        name="pengaturan-tampilan",
+    ),
+    path(
         "konsol/pengaturan-email/",
         views.PengaturanEmail.as_view(),
         name="pengaturan-email",

@@ -33,14 +33,17 @@ class UjiTema(TestCase):
         kepala = isi[isi.index("<header") : isi.index("</header>")]
         self.assertLess(kepala.index("tombol-tema"), kepala.index("hseuser"))
 
-    def test_layout_vertical_floating_dan_folded_hover(self):
-        """Sidebar vertikal mengambang + folded-hover tetap aktif."""
+    def test_layout_vertical_tanpa_folded_hover(self):
+        """Sidebar vertikal mengambang, folded-hover sudah dilepas
+        (pilihan Aries, head 67b652e: data-bs-navbar-position vertical,
+        tanpa data-bs-sidebar folded-hover)."""
         self.client.force_login(self.hse)
         tanggapan = self.client.get(reverse("beranda"))
+        self.assertContains(tanggapan, 'data-bs-navbar-position="vertical"')
         self.assertContains(tanggapan, 'data-bs-navbar-style="floating"')
         self.assertContains(tanggapan, "navbar-floating")
-        self.assertContains(tanggapan, "navbar-folded-hover")
-        self.assertContains(tanggapan, 'data-bs-sidebar="folded-hover"')
+        self.assertNotContains(tanggapan, "navbar-folded-hover")
+        self.assertNotContains(tanggapan, 'data-bs-sidebar="folded-hover"')
 
     def test_tema_terang_bawaan(self):
         """Tanpa preferensi tersimpan, Konsol memakai tema terang."""

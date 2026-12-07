@@ -50,11 +50,18 @@ from permohonan.models import (
     StatusPermohonan,
 )
 from permohonan.pdf import render_pdf_izin
+from permohonan.tampilan import (
+    baca_nama_perusahaan,
+    baca_warna_primer,
+    baca_warna_sekunder,
+    simpan_tampilan,
+)
 from .forms import (
     DAFTAR_MASTER,
     FORMULIR_MASTER,
     FormulirEmail,
     FormulirPengaturan,
+    FormulirTampilan,
     buat_formulir_master,
 )
 from .izin import (
@@ -495,6 +502,44 @@ class PengaturanEmail(SuperuserMixin, TemplateView):
         )
         messages.success(request, "Pengaturan email disimpan.")
         return redirect("pengaturan-email")
+
+
+class PengaturanTampilan(SuperuserMixin, TemplateView):
+    """Warna tema + nama perusahaan — superuser saja (403 untuk HSE).
+
+    Satu halaman untuk ketiga kunci tampilan (warna_primer,
+    warna_sekunder, nama_perusahaan). Disimpan ke pengaturan_sistem
+    dan langsung dipakai semua halaman/email/PDF berikutnya — tanpa
+    redeploy atau restart. Validasi hex/nama ada di FormulirTampilan.
+    """
+
+    template_name = "konsol/pengaturan_tampilan.html"
+
+    def get_context_data(self, **kwargs):
+        konteks = super().get_context_data(**kwargs)
+        konteks["form"] = kwargs.get("form") or FormulirTampilan(
+            initial={
+                "warna_primer": baca_warna_primer(),
+                "warna_sekunder": baca_warna_sekunder(),
+                "nama_perusahaan": baca_nama_perusahaan(),
+            }
+        )
+        return konteks
+
+    def post(self, request, *args, **kwargs):
+        form = FormulirTampilan(request.POST)
+        if not form.is_valid():
+            return self.render_to_response(
+                self.get_context_data(form=form)
+            )
+        simpan_tampilan(
+            form.cleaned_data["warna_primer"],
+            form.cleaned_data["warna_sekunder"],
+            form.cleaned_data["nama_perusahaan"],
+            diubah_oleh=request.user.get_username(),
+        )
+        messages.success(request, "Pengaturan tampilan disimpan.")
+        return redirect("pengaturan-tampilan")
 
 
 class UjiEmail(SuperuserMixin, View):

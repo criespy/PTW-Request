@@ -32,6 +32,7 @@ from data_master.models import (
     Perusahaan,
 )
 from permohonan.format_jam import format_jam
+from permohonan.tampilan import format_pengirim, tanda_tangan_email
 from permohonan.models import (
     DasarKelayakan,
     KategoriPemohon,
@@ -418,7 +419,7 @@ def _kirim_email(penerima, subjek, isi, base_url="", lampiran=None):
         pesan = EmailMessage(
             subjek,
             isi,
-            pengirim or None,
+            format_pengirim(pengirim),
             [penerima],
             reply_to=[balas_ke] if balas_ke else None,
             connection=koneksi,
@@ -562,7 +563,7 @@ def kirim_email_tahap(permohonan, tingkat, base_url="", lampiran_pdf=None):
         isi += (
             f"Buka tautan ini untuk menyetujui atau menolak:\n{tautan}\n\n"
             "Tautan ini hanya berlaku untuk Anda dan hanya untuk tingkat "
-            "ini.\n— Sistem Manajemen Permit, ExpertPath Indonesia\n"
+            "ini.\n" + tanda_tangan_email()
         )
         if _kirim_email(email, subjek, isi, base_url, lampiran_pdf):
             terkirim.append(email)
@@ -581,7 +582,7 @@ def kirim_email_admin(permohonan, pesan):
         f"Permit {permohonan.nomor_izin} ({permohonan.nama_pemohon}) "
         f"tertahan:\n\n{pesan}\n\n"
         "Buka Konsol Admin untuk menindaklanjuti.\n"
-        "— Sistem Manajemen Permit, ExpertPath Indonesia\n"
+        + tanda_tangan_email()
     )
     return _kirim_email(admin, subjek, isi)
 
@@ -617,7 +618,7 @@ def kirim_email_pemberitahuan_pengajuan(permohonan, lampiran_pdf=None):
         f"({permohonan.email_pemberi_kerja})\n"
         f"Status: menunggu persetujuan Pemberi Kerja\n\n"
         "Detail lengkap permit terlampir sebagai PDF pada email ini.\n"
-        "— Sistem Manajemen Permit, ExpertPath Indonesia\n"
+        + tanda_tangan_email()
     )
     return kirim_email_pemohon(permohonan, subjek, isi, lampiran_pdf)
 
@@ -1037,8 +1038,7 @@ def lanjutkan_alur(permohonan, karyawan, email, base_url=""):
         f"Permit {permohonan.nomor_izin} sudah disetujui dan diterbitkan. "
         f"Pekerjaan boleh dimulai {permohonan.tanggal_mulai} "
         f"{format_jam(permohonan.jam_mulai)} sampai {permohonan.tanggal_selesai} "
-        f"{format_jam(permohonan.jam_selesai)}.\n"
-        "— Sistem Manajemen Permit, ExpertPath Indonesia\n",
+        f"{format_jam(permohonan.jam_selesai)}.\n" + tanda_tangan_email(),
     )
     return permohonan
 
@@ -1139,7 +1139,7 @@ def tolak_permohonan(permohonan, tingkat, karyawan, email, alasan, base_url=""):
             f"Permit {permohonan.nomor_izin} ditolak oleh "
             f"{baris.nama_penyetuju_snapshot} "
             f"({baris.get_tingkat_display()}).\n\nAlasan: {alasan}\n"
-            "— Sistem Manajemen Permit, ExpertPath Indonesia\n",
+            + tanda_tangan_email(),
         )
     return PermohonanIzinKerja.objects.get(pk=permohonan.pk)
 
@@ -1450,7 +1450,7 @@ def kirim_email_tahap_penutupan(penutupan, tingkat, base_url=""):
             f"Buka tautan ini untuk menyetujui atau menolak penutupan:\n"
             f"{tautan}\n\n"
             "Tautan ini hanya berlaku untuk Anda dan hanya untuk tingkat "
-            "ini.\n— Sistem Manajemen Permit, ExpertPath Indonesia\n"
+            "ini.\n" + tanda_tangan_email()
         )
         if _kirim_email(email, subjek, isi, base_url):
             terkirim.append(email)
@@ -1590,8 +1590,7 @@ def lanjutkan_penutupan(penutupan, karyawan, email, base_url=""):
         permohonan,
         f"[PTW] Permit {permohonan.nomor_izin} ditutup",
         f"Formulir Penutupan permit {permohonan.nomor_izin} sudah "
-        "disetujui HSE. Permit resmi ditutup.\n"
-        "— Sistem Manajemen Permit, ExpertPath Indonesia\n",
+        "disetujui HSE. Permit resmi ditutup.\n" + tanda_tangan_email(),
     )
     return penutupan
 
@@ -1699,7 +1698,7 @@ def tolak_penutupan(penutupan, tingkat, karyawan, email, alasan, base_url=""):
             f"oleh {baris.nama_penyetuju_snapshot} "
             f"({baris.get_tingkat_display()}).\n\nAlasan: {alasan}\n"
             "Silakan perbaiki dan ajukan ulang Formulir Penutupan.\n"
-            "— Sistem Manajemen Permit, ExpertPath Indonesia\n",
+            + tanda_tangan_email(),
         )
     return PermohonanPenutupan.objects.get(pk=penutupan.pk)
 

@@ -11,17 +11,16 @@ dengan pesan yang jelas, bukan PDF dari mesin lain.
 from django.template.loader import render_to_string
 from django.utils import timezone
 
-from permohonan.models import PengaturanSistem
+from permohonan.tampilan import baca_nama_perusahaan
 
 
 def nama_perusahaan_pdf():
-    """Nama perusahaan pada kop PDF — dari Pengaturan Sistem."""
-    try:
-        return PengaturanSistem.objects.get(
-            kunci="nama_perusahaan"
-        ).nilai or "ExpertPath Indonesia"
-    except PengaturanSistem.DoesNotExist:
-        return "ExpertPath Indonesia"
+    """Nama perusahaan pada kop PDF — dari Pengaturan Sistem.
+
+    Satu sumber kebenaran dengan merek Konsol dan email
+    (``permohonan.tampilan``); bila belum ada pengaturan, bawaan.
+    """
+    return baca_nama_perusahaan()
 
 
 def render_pdf_izin(permohonan):

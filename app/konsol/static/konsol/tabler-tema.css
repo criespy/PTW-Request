@@ -1,45 +1,49 @@
-/* Tema ExpertPath Indonesia di atas Tabler 1.8.1.
-   Palet: navy #0b3d5c (primer) + kuning safety #f2b705 (aksen).
-   Sidebar Konsol memakai layout vertical floating + folded-hover bawaan
-   Tabler (navbar-vertical navbar-floating + data-bs-sidebar="folded-hover"
-   dan data-bs-navbar-style="floating" di <html>): sidebar mengambang
-   (margin + sudut membulat, bukan menempel di alur halaman), bawaan
-   terlipat jadi rel ikon, mengembang saat hover/fokus. */
+/* Tema di atas Tabler 1.8.1.
+   Warna primer/sekunder dibaca dari Pengaturan Sistem (kunci
+   warna_primer / warna_sekunder, superuser) dan ditulis template
+   dasar ke --warna-primer / --warna-sekunder lewat gaya sebaris di
+   <head> — jadi ganti warna tidak butuh redeploy. Nilai hex di
+   bawah ini hanya bawaan (navy #0b3d5c primer, kuning safety
+   #f2b705 sekunder) bila pengaturan belum ada. Varian terang/gelap
+   dihitung dari warna tersebut (color-mix, atau triplet -rgb dari
+   template). Sidebar Konsol memakai layout vertical floating
+   bawaan Tabler (navbar-vertical navbar-floating +
+   data-bs-navbar-position="vertical" di <html>). */
 
-/* Primer Tabler = navy ExpertPath. */
+/* Primer Tabler = warna primer pengaturan. */
 :root {
-  --tblr-primary: #0b3d5c;
-  --tblr-primary-rgb: 11, 61, 92;
+  --tblr-primary: var(--warna-primer, #0b3d5c);
+  --tblr-primary-rgb: var(--warna-primer-rgb, 11, 61, 92);
   --tblr-primary-fg: #ffffff;
-  --tblr-primary-darken: #072a40;
-  --tblr-primary-lt: #e3edf2;
-  --tblr-primary-lt-rgb: 227, 237, 242;
-  --tblr-link-color: #0b3d5c;
-  --tblr-yellow: #f2b705;
+  --tblr-primary-darken: color-mix(in srgb, var(--warna-primer, #0b3d5c) 65%, black);
+  --tblr-primary-lt: color-mix(in srgb, var(--warna-primer, #0b3d5c) 12%, white);
+  --tblr-primary-lt-rgb: var(--warna-primer-terang-rgb, 227, 237, 242);
+  --tblr-link-color: var(--warna-primer, #0b3d5c);
+  --tblr-yellow: var(--warna-sekunder, #f2b705);
 }
 
-/* Tombol utama memakai kuning safety di atas navy (aksen merek). */
+/* Tombol utama memakai warna sekunder di atas primer (aksen merek). */
 .btn-primary {
-  background-color: #f2b705;
-  border-color: #f2b705;
-  color: #072a40;
+  background-color: var(--warna-sekunder, #f2b705);
+  border-color: var(--warna-sekunder, #f2b705);
+  color: color-mix(in srgb, var(--warna-primer, #0b3d5c) 65%, black);
 }
 .btn-primary:hover,
 .btn-primary:focus {
-  background-color: #ffcf2e;
-  border-color: #ffcf2e;
-  color: #072a40;
+  background-color: color-mix(in srgb, var(--warna-sekunder, #f2b705) 75%, white);
+  border-color: color-mix(in srgb, var(--warna-sekunder, #f2b705) 75%, white);
+  color: color-mix(in srgb, var(--warna-primer, #0b3d5c) 65%, black);
 }
 .btn-primary:active {
-  background-color: #d9a400;
-  border-color: #d9a400;
-  color: #072a40;
+  background-color: color-mix(in srgb, var(--warna-sekunder, #f2b705) 88%, black);
+  border-color: color-mix(in srgb, var(--warna-sekunder, #f2b705) 88%, black);
+  color: color-mix(in srgb, var(--warna-primer, #0b3d5c) 65%, black);
 }
 
-/* Sidebar Konsol: navy gelap, teks terang. */
+/* Sidebar Konsol: warna primer gelap, teks terang. */
 .navbar-vertical[data-bs-theme="dark"] {
-  background-color: #0b3d5c;
-  border-right: 1px solid #072a40;
+  background-color: var(--warna-primer, #0b3d5c);
+  border-right: 1px solid color-mix(in srgb, var(--warna-primer, #0b3d5c) 65%, black);
 }
 .navbar-vertical[data-bs-theme="dark"] .navbar-brand {
   color: #ffffff;
@@ -59,10 +63,10 @@
   border-top: 1px solid rgba(255, 255, 255, 0.15);
 }
 
-/* Judul halaman memakai navy. */
+/* Judul halaman memakai warna primer. */
 .page-title,
 h1 {
-  color: #0b3d5c;
+  color: var(--warna-primer, #0b3d5c);
 }
 
 /* Sakelar tema di bar atas Konsol (#tombol-tema, di kiri nama pengguna):
@@ -84,39 +88,39 @@ html[data-bs-theme="dark"] #tombol-tema .ikon-bulan {
    lainnya (kartu, tabel, formulir, lencana) sudah mengikuti
    data-bs-theme="dark" bawaan Tabler. */
 html[data-bs-theme="dark"] {
-  --tblr-link-color: #8fc3e0;
-  --tblr-primary-lt: #14384e;
-  --tblr-primary-lt-rgb: 20, 56, 78;
+  --tblr-link-color: color-mix(in srgb, var(--warna-primer, #0b3d5c) 55%, white);
+  --tblr-primary-lt: color-mix(in srgb, var(--warna-primer, #0b3d5c) 80%, black);
+  --tblr-primary-lt-rgb: var(--warna-primer-gelap-rgb, 20, 56, 78);
 }
 html[data-bs-theme="dark"] .page-title,
 html[data-bs-theme="dark"] h1 {
   color: #dbe7ee;
 }
 html[data-bs-theme="dark"] .kartu-ringkasan .card .angka {
-  color: #f2b705;
+  color: var(--warna-sekunder, #f2b705);
 }
 html[data-bs-theme="dark"] .lencana {
-  background: #14384e;
-  border-color: #1d4a63;
+  background: color-mix(in srgb, var(--warna-primer, #0b3d5c) 80%, black);
+  border-color: color-mix(in srgb, var(--warna-primer, #0b3d5c) 85%, white);
   color: #dbe7ee;
 }
 html[data-bs-theme="dark"] .peringatan {
-  background: #3a2f00;
-  border-color: #8a6d00;
-  color: #ffe89a;
+  background: color-mix(in srgb, var(--warna-sekunder, #f2b705) 25%, black);
+  border-color: color-mix(in srgb, var(--warna-sekunder, #f2b705) 55%, black);
+  color: color-mix(in srgb, var(--warna-sekunder, #f2b705) 35%, white);
 }
 html[data-bs-theme="dark"] .galat {
   color: #ff8a8a;
 }
 
-/* Kartu ringkasan dasbor: angka besar navy, garis kiri kuning. */
+/* Kartu ringkasan dasbor: angka besar warna primer, garis kiri sekunder. */
 .kartu-ringkasan .card {
-  border-left: 4px solid #f2b705;
+  border-left: 4px solid var(--warna-sekunder, #f2b705);
 }
 .kartu-ringkasan .card .angka {
   font-size: 1.6rem;
   font-weight: 700;
-  color: #0b3d5c;
+  color: var(--warna-primer, #0b3d5c);
   line-height: 1.1;
 }
 
@@ -125,8 +129,8 @@ html[data-bs-theme="dark"] .galat {
    bila ada markup lama yang masih memakai kelas-kelas ini. */
 .tombol {
   display: inline-block;
-  background: #f2b705;
-  color: #072a40;
+  background: var(--warna-sekunder, #f2b705);
+  color: color-mix(in srgb, var(--warna-primer, #0b3d5c) 65%, black);
   font-weight: 700;
   padding: 0.45rem 0.9rem;
   border-radius: 4px;
@@ -136,7 +140,7 @@ html[data-bs-theme="dark"] .galat {
 }
 .lencana {
   display: inline-block;
-  background: #e3edf2;
+  background: var(--tblr-primary-lt);
   border: 1px solid #d8dee3;
   border-radius: 10px;
   padding: 0.1rem 0.5rem;
@@ -150,13 +154,13 @@ html[data-bs-theme="dark"] .galat {
   display: inline;
 }
 .peringatan {
-  border: 1px solid #e0a800;
-  background: #fff8e1;
+  border: 1px solid color-mix(in srgb, var(--warna-sekunder, #f2b705) 88%, black);
+  background: color-mix(in srgb, var(--warna-sekunder, #f2b705) 8%, white);
   border-radius: 6px;
   padding: 0.6rem 1rem;
 }
 
-/* Merek kecil di sidebar terlipat: kotak "EP" navy/kuning. */
+/* Merek kecil di sidebar: kotak warna sekunder. */
 .merek-kotak {
   display: inline-flex;
   align-items: center;
@@ -165,8 +169,8 @@ html[data-bs-theme="dark"] .galat {
   height: 2rem;
   flex-shrink: 0;
   border-radius: 0.375rem;
-  background: #f2b705;
-  color: #072a40;
+  background: var(--warna-sekunder, #f2b705);
+  color: color-mix(in srgb, var(--warna-primer, #0b3d5c) 65%, black);
   font-weight: 800;
   font-size: 0.9rem;
 }

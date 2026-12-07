@@ -56,6 +56,20 @@ masih tahap berikutnya, v1.1).
 - **APD Lainnya bisa diketik**: bila APD "Others" dipilih, kolom teks
   muncul; teks tersimpan sebagai snapshot `Lainnya: <teks>` pada
   daftar APD permit. Memilih Lainnya tanpa teks ditolak validasi.
+- **Pengaturan Tampilan — warna tema + nama perusahaan** (superuser,
+  Konsol → Pengaturan Tampilan, atau Pengaturan Sistem):
+  warna primer (`warna_primer`, bawaan navy `#0b3d5c`) dan warna
+  sekunder (`warna_sekunder`, bawaan kuning safety `#f2b705`) —
+  masing-masing pemilih warna + kolom teks hex, divalidasi server
+  sebagai `#RRGGBB` — serta nama perusahaan (`nama_perusahaan`,
+  bawaan "ExpertPath Indonesia", maks. 100 karakter, tanpa HTML).
+  Ketiganya tersimpan di `pengaturan_sistem` dan langsung dipakai
+  semua halaman (Konsol, login, pengajuan, detail, penutupan,
+  persetujuan), merek/nama perusahaan di email (subjek + isi email
+  uji, penutup semua email PTW, nama tampil pengirim) dan kop PDF
+  permit — tanpa redeploy atau restart. Template membaca nilai lewat
+  prosesor konteks `permohonan.tampilan`; bila belum ada pengaturan,
+  bawaan navy/kuning dan "ExpertPath Indonesia" yang dipakai.
 
 ## Email pengajuan ber-PDF, tombol kembali, dan kirim ulang tahap — yang baru di repo ini
 

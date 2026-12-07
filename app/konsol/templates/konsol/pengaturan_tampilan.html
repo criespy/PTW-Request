@@ -1,0 +1,62 @@
+{% extends "konsol/base.html" %}
+{% block judul %}Pengaturan Tampilan{% endblock %}
+{% block isi %}
+<h1>Pengaturan Tampilan</h1>
+<p>Hanya superuser. Warna dan nama perusahaan langsung dipakai semua halaman, email, dan PDF permit berikutnya — tanpa redeploy atau restart.</p>
+<form method="post">
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="card mb-3">
+    <div class="card-body">
+      <h2 class="h3">Warna Tema</h2>
+      <div class="mb-3">
+        <label class="form-label" for="id_warna_primer">Warna Primer</label>
+        <div class="d-flex gap-2 align-items-center">
+          <input type="color" id="pemilih-warna-primer" value="{{ form.warna_primer.value|default:'#0b3d5c' }}" aria-label="Pilih warna primer">
+          {{ form.warna_primer }}
+        </div>
+        {% if form.warna_primer.errors %}<div class="text-danger">{{ form.warna_primer.errors }}</div>{% endif %}
+        <div class="form-hint">{{ form.warna_primer.help_text }}</div>
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="id_warna_sekunder">Warna Sekunder</label>
+        <div class="d-flex gap-2 align-items-center">
+          <input type="color" id="pemilih-warna-sekunder" value="{{ form.warna_sekunder.value|default:'#f2b705' }}" aria-label="Pilih warna sekunder">
+          {{ form.warna_sekunder }}
+        </div>
+        {% if form.warna_sekunder.errors %}<div class="text-danger">{{ form.warna_sekunder.errors }}</div>{% endif %}
+        <div class="form-hint">{{ form.warna_sekunder.help_text }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="card mb-3">
+    <div class="card-body">
+      <h2 class="h3">Nama Perusahaan</h2>
+      <div class="mb-3">
+        <label class="form-label" for="id_nama_perusahaan">Nama Perusahaan</label>
+        {{ form.nama_perusahaan }}
+        {% if form.nama_perusahaan.errors %}<div class="text-danger">{{ form.nama_perusahaan.errors }}</div>{% endif %}
+        <div class="form-hint">{{ form.nama_perusahaan.help_text }}</div>
+      </div>
+    </div>
+  </div>
+  <button type="submit" class="btn btn-primary">Simpan Pengaturan Tampilan</button>
+  <a class="btn" href="{% url 'pengaturan' %}">Kembali ke Pengaturan Sistem</a>
+</form>
+<script>
+(function () {
+  // Sinkronkan pemilih warna (type=color) dengan kolom teks hex.
+  function pasangkan(idPemilih, idTeks) {
+    var pemilih = document.getElementById(idPemilih);
+    var teks = document.getElementById(idTeks);
+    if (!pemilih || !teks) return;
+    pemilih.addEventListener("input", function () { teks.value = pemilih.value; });
+    teks.addEventListener("input", function () {
+      if (/^#[0-9a-fA-F]{6}$/.test(teks.value.trim())) pemilih.value = teks.value.trim();
+    });
+  }
+  pasangkan("pemilih-warna-primer", "id_warna_primer");
+  pasangkan("pemilih-warna-sekunder", "id_warna_sekunder");
+})();
+</script>
+{% endblock %}

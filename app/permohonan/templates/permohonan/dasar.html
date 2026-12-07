@@ -3,10 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block judul %}Izin Kerja{% endblock %} — ExpertPath Indonesia</title>
+  <title>{% block judul %}Izin Kerja{% endblock %} — {{ nama_perusahaan }}</title>
   <script src="{% static 'tabler/tabler-theme.min.js' %}"></script>
   <link rel="stylesheet" href="{% static 'tabler/tabler.min.css' %}">
   <link rel="stylesheet" href="{% static 'konsol/tabler-tema.css' %}">
+  {# Warna tema dari Pengaturan Sistem (lihat konsol/base.html). #}
+  <style>:root{--warna-primer:{{ warna_primer }};--warna-primer-rgb:{{ warna_primer_rgb }};--warna-primer-terang-rgb:{{ warna_primer_terang_rgb }};--warna-primer-gelap-rgb:{{ warna_primer_gelap_rgb }};--warna-sekunder:{{ warna_sekunder }};--warna-sekunder-rgb:{{ warna_sekunder_rgb }};}</style>
 </head>
 <body>
 <div class="page">
@@ -15,7 +17,7 @@
       <h1 class="navbar-brand navbar-brand-autodark">
         <a href="{% url 'ajukan' %}" class="d-flex align-items-center gap-2 text-decoration-none">
           <span class="merek-kotak">EP</span>
-          <span>ExpertPath Indonesia <span class="text-secondary fw-normal small">Sistem Manajemen Permit</span></span>
+          <span>{{ nama_perusahaan }} <span class="text-secondary fw-normal small">Sistem Manajemen Permit</span></span>
         </a>
       </h1>
       <div class="navbar-nav flex-row order-md-last ms-auto">
@@ -43,7 +45,7 @@
         <div class="row text-center align-items-center">
           <div class="col-12 col-lg-auto mt-3 mt-lg-0">
             <ul class="list-inline list-inline-dots mb-0">
-              <li class="list-inline-item">ExpertPath Indonesia — Sistem Manajemen Permit</li>
+              <li class="list-inline-item">{{ nama_perusahaan }} — Sistem Manajemen Permit</li>
             </ul>
           </div>
         </div>

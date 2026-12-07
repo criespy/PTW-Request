@@ -82,6 +82,10 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                # Warna tema + nama perusahaan dari Pengaturan Sistem
+                # (permohonan.tampilan) — dibaca tiap request, tanpa
+                # redeploy saat diubah superuser.
+                "permohonan.tampilan.prosesor_tampilan",
             ],
         },
     },
