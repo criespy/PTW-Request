@@ -12,9 +12,9 @@
   <script src="{% static 'tabler/tabler-theme.min.js' %}"></script>
   <link rel="stylesheet" href="{% static 'tabler/tabler.min.css' %}">
   <link rel="stylesheet" href="{% static 'konsol/tabler-tema.css' %}">
-  {# Warna tema dari Pengaturan Sistem (superuser): --warna-primer /
+  {% comment %}Warna tema dari Pengaturan Sistem (superuser): --warna-primer /
      --warna-sekunder ditulis di sini; tabler-tema.css memakainya
-     lewat var() dengan bawaan navy/kuning bila belum ada pengaturan. #}
+     lewat var() dengan bawaan navy/kuning bila belum ada pengaturan. {% endcomment %}
   <style>:root{--warna-primer:{{ warna_primer }};--warna-primer-rgb:{{ warna_primer_rgb }};--warna-primer-terang-rgb:{{ warna_primer_terang_rgb }};--warna-primer-gelap-rgb:{{ warna_primer_gelap_rgb }};--warna-sekunder:{{ warna_sekunder }};--warna-sekunder-rgb:{{ warna_sekunder_rgb }};}</style>
 </head>
 <body>
