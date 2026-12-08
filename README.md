@@ -210,7 +210,17 @@ masih tahap berikutnya, v1.1).
   `app/konsol/static/konsol/tabler.js` (tanpa mengubah markup server);
   kelas lama (`.tombol`, `.lencana`, `.peringatan`) tetap didukung
   sebagai alias di `tabler-tema.css`. CSS lama `gaya.css` dihapus.
-- **Pengujian**: 188 uji, semua lolos — termasuk uji dasbor yang
+- **Tambah Pengguna** (`/konsol/pengguna/tambah/`, superuser saja):
+  buat akun login baru — pilih Karyawan aktif tanpa akun, username,
+  peran, kata sandi — yang membuat auth.User dan baris Pengguna
+  sekaligus dalam satu transaksi; atau tautkan auth.User yang sudah
+  ada (mis. superuser dari `createsuperuser` yang tidak tampil di
+  daftar Pengguna) ke Karyawan tanpa mengubah kata sandi/status
+  superuser-nya. Peran ADMIN di Pengguna bukan superuser Django:
+  ADMIN boleh kelola data master, tetapi kelola pengguna &
+  Pengaturan Sistem tetap hanya superuser. Daftar Karyawan
+  menampilkan kolom Akun (username + peran, atau —).
+- **Pengujian**: 203 uji, semua lolos — termasuk uji dasbor yang
   bergantung akhir pekan (lolos di hari kerja).
 
 ## Slice 2 — yang baru di repo ini

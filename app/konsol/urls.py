@@ -31,6 +31,11 @@ urlpatterns = [
     ),
     path("konsol/pengguna/", views.DaftarPengguna.as_view(), name="pengguna"),
     path(
+        "konsol/pengguna/tambah/",
+        views.TambahPengguna.as_view(),
+        name="pengguna-tambah",
+    ),
+    path(
         "konsol/pengguna/<int:pk>/aktif/",
         views.AlihAktifPengguna.as_view(),
         name="pengguna-aktif",

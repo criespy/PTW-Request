@@ -1,6 +1,12 @@
 """Formulir Konsol Admin — satu ModelForm per tabel master."""
 
 from django import forms
+from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import (
+    validate_password,
+)
+from django.contrib.auth.validators import UnicodeUsernameValidator
+from django.db import IntegrityError, transaction
 
 from data_master.models import (
     Apd,
@@ -15,7 +21,9 @@ from data_master.models import (
     PenyetujuArea,
     Perusahaan,
 )
-from permohonan.models import PengaturanSistem
+from permohonan.models import PengaturanSistem, Pengguna
+
+User = get_user_model()
 from permohonan.tampilan import (
     KUNCI_NAMA_PERUSAHAAN,
     KUNCI_WARNA_PRIMER,
@@ -166,6 +174,197 @@ DAFTAR_MASTER = {
         [("kode_item", "Kode"), ("teks_item", "Teks Item"), ("wajib", "Wajib")],
     ),
 }
+
+
+def _karyawan_tanpa_akun():
+    """Karyawan aktif yang belum punya akun Pengguna (satu akun maks)."""
+    return Karyawan.objects.filter(
+        aktif=True, akun_pengguna__isnull=True
+    ).order_by("nama_karyawan")
+
+
+def _auth_tanpa_akun():
+    """Akun auth.User yang belum punya baris Pengguna."""
+    return User.objects.exclude(
+        username__in=Pengguna.objects.values("username")
+    ).order_by("username")
+
+
+class FormulirPenggunaBaru(forms.Form):
+    """Buat akun login baru + baris Pengguna dalam satu transaksi.
+
+    Aturan peran (keputusan eksplisit): peran ADMIN di Pengguna BUKAN
+    superuser Django. Akun baru dibuat sebagai auth.User biasa
+    (``is_superuser=False``); peran ADMIN/HSE boleh kelola data master
+    operasional, tetapi kelola pengguna & Pengaturan Sistem tetap hanya
+    superuser Django (lihat ``boleh_kelola_pengguna``). Akun superuser
+    hanya lahir dari ``createsuperuser`` — atau dari menautkan akun
+    superuser yang sudah ada (lihat ``FormulirTautkanPengguna``).
+
+    Sumber login hanya LOKAL: LDAP disiapkan tetapi belum aktif
+    (``LDAP_AKTIF=false``), jadi tidak ada pilihan LDAP di sini.
+    """
+
+    karyawan = forms.ModelChoiceField(
+        queryset=_karyawan_tanpa_akun(),
+        label="Karyawan",
+        empty_label="— Pilih karyawan —",
+        help_text="Hanya karyawan aktif yang belum punya akun. "
+        "Satu karyawan maks. satu akun; nama, email, dan departemen "
+        "selalu dibaca dari Karyawan ini.",
+    )
+    username = forms.CharField(
+        max_length=150,
+        label="Username",
+        help_text="Unik di auth.User dan Pengguna. Dipakai untuk login.",
+        widget=forms.TextInput(attrs={"autocomplete": "off"}),
+    )
+    peran = forms.ChoiceField(
+        choices=Pengguna.Peran.choices,
+        label="Peran",
+        help_text="ADMIN boleh kelola data master; HSE masuk antrean "
+        "persetujuan; PENGAWAS hanya lihat. Bukan superuser Django.",
+    )
+    kata_sandi = forms.CharField(
+        label="Kata Sandi",
+        widget=forms.PasswordInput(render_value=False),
+        help_text="Minimal 8 karakter, tidak boleh terlalu umum atau "
+        "seluruhnya angka (validator kata sandi Django).",
+    )
+    konfirmasi_kata_sandi = forms.CharField(
+        label="Konfirmasi Kata Sandi",
+        widget=forms.PasswordInput(render_value=False),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Queryset dinilai ulang tiap buka halaman — karyawan yang
+        # baru ditautkan langsung hilang dari pilihan.
+        self.fields["karyawan"].queryset = _karyawan_tanpa_akun()
+
+    def clean_username(self):
+        username = (self.cleaned_data.get("username") or "").strip()
+        if not username:
+            raise forms.ValidationError("Username wajib diisi.")
+        UnicodeUsernameValidator()(username)
+        if User.objects.filter(username__iexact=username).exists():
+            raise forms.ValidationError("Username sudah dipakai.")
+        if Pengguna.objects.filter(username__iexact=username).exists():
+            raise forms.ValidationError("Username sudah dipakai.")
+        return username
+
+    def clean_karyawan(self):
+        karyawan = self.cleaned_data.get("karyawan")
+        if karyawan is not None and Pengguna.objects.filter(
+            karyawan=karyawan
+        ).exists():
+            raise forms.ValidationError(
+                "Karyawan ini sudah punya akun — pilih karyawan lain."
+            )
+        return karyawan
+
+    def clean(self):
+        data = super().clean()
+        sandi = data.get("kata_sandi")
+        konfirmasi = data.get("konfirmasi_kata_sandi")
+        if sandi and konfirmasi and sandi != konfirmasi:
+            self.add_error(
+                "konfirmasi_kata_sandi",
+                "Konfirmasi kata sandi tidak cocok.",
+            )
+        if sandi:
+            try:
+                validate_password(
+                    sandi,
+                    user=User(username=data.get("username", "")),
+                )
+            except forms.ValidationError as exc:
+                self.add_error("kata_sandi", exc)
+        return data
+
+    @transaction.atomic
+    def simpan(self):
+        """Buat auth.User + Pengguna — keduanya, atau tidak sama sekali."""
+        data = self.cleaned_data
+        karyawan = data["karyawan"]
+        User.objects.create_user(
+            username=data["username"],
+            email=karyawan.email,
+            password=data["kata_sandi"],
+        )
+        return Pengguna.objects.create(
+            username=data["username"],
+            karyawan=karyawan,
+            peran=data["peran"],
+            sumber_login=Pengguna.SumberLogin.LOKAL,
+        )
+
+
+class FormulirTautkanPengguna(forms.Form):
+    """Tautkan auth.User yang sudah ada ke Karyawan — tanpa ubah sandi.
+
+    Untuk akun superuser dari ``createsuperuser`` yang tidak tampil di
+    daftar Pengguna: form ini hanya membuat baris Pengguna; auth.User
+    (termasuk kata sandi dan status superuser-nya) tidak disentuh sama
+    sekali. Akun superuser yang ditautkan tetap superuser — ia tetap
+    boleh kelola pengguna & Pengaturan Sistem.
+    """
+
+    pengguna_auth = forms.ModelChoiceField(
+        queryset=_auth_tanpa_akun(),
+        label="Akun Login",
+        empty_label="— Pilih akun login —",
+        help_text="Hanya akun auth.User yang belum punya baris Pengguna. "
+        "Kata sandi dan status superuser akun ini tidak diubah.",
+    )
+    karyawan = forms.ModelChoiceField(
+        queryset=_karyawan_tanpa_akun(),
+        label="Karyawan",
+        empty_label="— Pilih karyawan —",
+        help_text="Hanya karyawan aktif yang belum punya akun.",
+    )
+    peran = forms.ChoiceField(
+        choices=Pengguna.Peran.choices,
+        label="Peran",
+        help_text="Peran di Pengguna. Bila akun yang ditautkan adalah "
+        "superuser Django, ia tetap superuser apa pun peran ini.",
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["pengguna_auth"].queryset = _auth_tanpa_akun()
+        self.fields["karyawan"].queryset = _karyawan_tanpa_akun()
+
+    def clean_pengguna_auth(self):
+        auth = self.cleaned_data.get("pengguna_auth")
+        if auth is not None and Pengguna.objects.filter(
+            username=auth.username
+        ).exists():
+            raise forms.ValidationError(
+                "Akun ini sudah tertaut ke Karyawan — pilih akun lain."
+            )
+        return auth
+
+    def clean_karyawan(self):
+        karyawan = self.cleaned_data.get("karyawan")
+        if karyawan is not None and Pengguna.objects.filter(
+            karyawan=karyawan
+        ).exists():
+            raise forms.ValidationError(
+                "Karyawan ini sudah punya akun — pilih karyawan lain."
+            )
+        return karyawan
+
+    @transaction.atomic
+    def simpan(self):
+        """Hanya buat baris Pengguna — auth.User tidak disentuh."""
+        data = self.cleaned_data
+        return Pengguna.objects.create(
+            username=data["pengguna_auth"].username,
+            karyawan=data["karyawan"],
+            peran=data["peran"],
+            sumber_login=Pengguna.SumberLogin.LOKAL,
+        )
 
 
 class FormulirPengaturan(forms.ModelForm):

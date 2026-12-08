@@ -1,0 +1,51 @@
+{% extends "konsol/base.html" %}
+{% block judul %}Tambah Pengguna{% endblock %}
+{% block isi %}
+<h1>Tambah Pengguna</h1>
+<p>Hanya superuser. Satu karyawan maks. satu akun; nama, email, dan
+departemen akun selalu dibaca dari Karyawan yang tertaut.</p>
+<p>Peran ADMIN di sini <strong>bukan superuser Django</strong>: ADMIN
+boleh kelola data master, tetapi kelola pengguna &amp; Pengaturan
+Sistem tetap hanya superuser Django. Akun superuser hanya lahir dari
+<code>createsuperuser</code> — atau dari menautkan akun superuser yang
+sudah ada di formulir kedua di bawah.</p>
+
+<div class="card mb-3">
+  <div class="card-body">
+    <h2 class="h3">Akun Baru</h2>
+    <p>Membuat akun login (auth.User) dan baris Pengguna sekaligus —
+    keduanya, atau tidak sama sekali. Sumber login selalu LOKAL
+    (LDAP belum aktif).</p>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="aksi" value="baru">
+      {% if form_baru.non_field_errors %}<div class="alert alert-danger" role="alert">{{ form_baru.non_field_errors }}</div>{% endif %}
+      {{ form_baru.as_p }}
+      <p>
+        <button type="submit" class="btn btn-primary">Buat Akun</button>
+        <a href="{% url 'pengguna' %}">Batal</a>
+      </p>
+    </form>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-body">
+    <h2 class="h3">Tautkan Akun Login yang Sudah Ada</h2>
+    <p>Untuk akun dari <code>createsuperuser</code> yang tidak tampil di
+    daftar Pengguna: form ini hanya membuat baris Pengguna. Kata sandi
+    dan status superuser akun itu <strong>tidak diubah</strong> — akun
+    superuser yang ditautkan tetap superuser.</p>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="aksi" value="tautkan">
+      {% if form_tautkan.non_field_errors %}<div class="alert alert-danger" role="alert">{{ form_tautkan.non_field_errors }}</div>{% endif %}
+      {{ form_tautkan.as_p }}
+      <p>
+        <button type="submit" class="btn btn-primary">Tautkan Akun</button>
+        <a href="{% url 'pengguna' %}">Batal</a>
+      </p>
+    </form>
+  </div>
+</div>
+{% endblock %}

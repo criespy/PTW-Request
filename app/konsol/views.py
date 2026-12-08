@@ -67,7 +67,9 @@ from .forms import (
     FormulirEmail,
     FormulirLogo,
     FormulirPengaturan,
+    FormulirPenggunaBaru,
     FormulirTampilan,
+    FormulirTautkanPengguna,
     buat_formulir_master,
 )
 from .izin import (
@@ -363,6 +365,27 @@ class DaftarMaster(KonsolMixin, ListView):
                 "boleh_ubah": boleh_kelola_master(self.request.user),
             }
         )
+        if self.kwargs["master"] == "karyawan":
+            # Arah sebaliknya: karyawan mana yang sudah punya akun login.
+            # Ditambah sebagai kolom baca-saja — bukan alur ubah baru.
+            akun = {
+                p.karyawan_id: p for p in Pengguna.objects.all()
+            }
+            konteks["kolom"] = list(self.kolom) + [("akun", "Akun")]
+            konteks["baris_tabel"] = [
+                (
+                    baris,
+                    list(nilai)
+                    + [
+                        (
+                            f"{p.username} ({p.get_peran_display()})"
+                            if (p := akun.get(baris.pk)) is not None
+                            else "—"
+                        )
+                    ],
+                )
+                for baris, nilai in baris_tabel
+            ]
         return konteks
 
 
@@ -450,6 +473,83 @@ class AlihAktifPengguna(SuperuserMixin, View):
         pengguna = get_object_or_404(Pengguna, pk=pk)
         pengguna.aktif = not pengguna.aktif
         pengguna.save(update_fields=["aktif", "diubah_pada"])
+        return redirect("pengguna")
+
+
+class TambahPengguna(SuperuserMixin, TemplateView):
+    """Tambah akun Pengguna — superuser saja (403 untuk HSE).
+
+    Dua formulir di satu halaman, dibedakan ``aksi`` pada POST:
+
+    - ``baru``: buat auth.User + baris Pengguna sekaligus (atomik).
+      Peran ADMIN di Pengguna BUKAN superuser Django — akun baru tidak
+      bisa kelola pengguna & Pengaturan Sistem; itu tetap hanya
+      superuser Django (dari ``createsuperuser`` atau akun superuser
+      yang ditautkan lewat formulir kedua).
+    - ``tautkan``: tautkan auth.User yang sudah ada (mis. superuser
+      dari ``createsuperuser`` yang tidak tampil di daftar Pengguna)
+      ke Karyawan — hanya baris Pengguna yang dibuat, auth.User dan
+      kata sandinya tidak disentuh.
+    """
+
+    template_name = "konsol/pengguna_tambah.html"
+
+    def get_context_data(self, **kwargs):
+        konteks = super().get_context_data(**kwargs)
+        konteks["form_baru"] = kwargs.get("form_baru") or FormulirPenggunaBaru()
+        konteks["form_tautkan"] = (
+            kwargs.get("form_tautkan") or FormulirTautkanPengguna()
+        )
+        return konteks
+
+    def post(self, request, *args, **kwargs):
+        from django.db import IntegrityError
+
+        aksi = request.POST.get("aksi", "")
+        if aksi == "tautkan":
+            form = FormulirTautkanPengguna(request.POST)
+            if not form.is_valid():
+                return self.render_to_response(
+                    self.get_context_data(form_tautkan=form)
+                )
+            try:
+                pengguna = form.simpan()
+            except IntegrityError:
+                form.add_error(
+                    None,
+                    "Akun atau karyawan itu baru saja dipakai — muat "
+                    "ulang halaman dan coba lagi.",
+                )
+                return self.render_to_response(
+                    self.get_context_data(form_tautkan=form)
+                )
+            messages.success(
+                request,
+                f"Akun {pengguna.username} ditautkan ke "
+                f"{pengguna.karyawan.nama_karyawan}.",
+            )
+            return redirect("pengguna")
+        form = FormulirPenggunaBaru(request.POST)
+        if not form.is_valid():
+            return self.render_to_response(
+                self.get_context_data(form_baru=form)
+            )
+        try:
+            pengguna = form.simpan()
+        except IntegrityError:
+            form.add_error(
+                None,
+                "Username atau karyawan itu baru saja dipakai — muat "
+                "ulang halaman dan coba lagi.",
+            )
+            return self.render_to_response(
+                self.get_context_data(form_baru=form)
+            )
+        messages.success(
+            request,
+            f"Akun {pengguna.username} dibuat untuk "
+            f"{pengguna.karyawan.nama_karyawan}.",
+        )
         return redirect("pengguna")
 
 

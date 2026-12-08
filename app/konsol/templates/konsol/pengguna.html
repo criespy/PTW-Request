@@ -2,9 +2,14 @@
 {% block judul %}Pengguna{% endblock %}
 {% block isi %}
 <h1>Pengguna</h1>
-<p>Data master pengguna hanya untuk superuser. Akun baru dibuat lewat perintah
-<code>siapkan_admin_pertama</code> atau <code>createsuperuser</code> — detail
-pengguna selalu dibaca dari Karyawan yang tertaut.</p>
+<p>Data master pengguna hanya untuk superuser. Akun dibuat di halaman
+<a href="{% url 'pengguna-tambah' %}">Tambah Pengguna</a> — satu akun
+untuk satu Karyawan; nama, email, dan departemen selalu dibaca dari
+Karyawan yang tertaut. Perintah <code>createsuperuser</code> saja
+<em>tidak</em> membuat baris Pengguna, jadi akun superuser yang dibuat
+begitu tidak tampil di daftar ini sampai ditautkan ke Karyawan di
+halaman Tambah Pengguna.</p>
+<p><a class="btn btn-primary" href="{% url 'pengguna-tambah' %}">Tambah Pengguna</a></p>
 <table class="table table-vcenter">
   <thead>
     <tr><th>Username</th><th>Nama</th><th>Email</th><th>Peran</th><th>Sumber Login</th><th>Aktif</th><th>Aksi</th></tr>
