@@ -220,7 +220,7 @@ masih tahap berikutnya, v1.1).
   ADMIN boleh kelola data master, tetapi kelola pengguna &
   Pengaturan Sistem tetap hanya superuser. Daftar Karyawan
   menampilkan kolom Akun (username + peran, atau —).
-- **Pengujian**: 203 uji, semua lolos — termasuk uji dasbor yang
+- **Pengujian**: 210 uji, semua lolos — termasuk uji dasbor yang
   bergantung akhir pekan (lolos di hari kerja).
 
 ## Slice 2 — yang baru di repo ini

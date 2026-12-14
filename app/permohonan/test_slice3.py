@@ -605,3 +605,110 @@ class UjiTampilanPenutupan(TestCase):
             reverse("persetujuan-penutupan"), {"token": "palsu"}
         )
         self.assertEqual(tanggapan.status_code, 400)
+
+
+class UjiUxFormulirPenutupan(TestCase):
+    """Peringatan dini terlalu awal + jawaban tidak hilang saat gagal."""
+
+    def setUp(self):
+        self.m = buat_data_master()
+        self.item = buat_item_penutupan()
+
+    def _data_post(self, **ganti):
+        hari_ini = timezone.localdate()
+        data = {
+            "tanggal_selesai_aktual": hari_ini.isoformat(),
+            "jam_selesai_aktual": "17:00",
+            "catatan_penutupan": "Catatan saya",
+            "pernyataan": "on",
+        }
+        for i in self.item:
+            data[f"penutupan_{i.pk}"] = "ya"
+            data[f"keterangan_tutup_{i.pk}"] = ""
+        data.update(ganti)
+        return data
+
+    def _izin_berakhir_nanti(self):
+        izin = izin_disetujui(self.m)
+        selesai = timezone.localdate() + timedelta(days=4)
+        PermohonanIzinKerja.objects.filter(pk=izin.pk).update(
+            tanggal_selesai=selesai
+        )
+        izin.refresh_from_db()
+        return izin
+
+    def test_peringatan_dini_sebelum_hari_terakhir(self):
+        izin = self._izin_berakhir_nanti()
+        tanggapan = self.client.get(
+            reverse("ajukan-penutupan", kwargs={"nomor": izin.nomor_izin})
+        )
+        self.assertEqual(tanggapan.status_code, 200)
+        self.assertContains(tanggapan, "Belum dapat diajukan")
+        self.assertContains(
+            tanggapan,
+            "baru dapat diajukan pada hari terakhir jadwal",
+        )
+        # Tanggal Sampai Tanggal tampil pada peringatan.
+        self.assertContains(
+            tanggapan, izin.tanggal_selesai.strftime("%d")
+        )
+        self.assertContains(tanggapan, "disabled")
+
+    def test_tanpa_peringatan_dini_pada_hari_terakhir(self):
+        izin = izin_disetujui(self.m)  # berakhir hari ini
+        tanggapan = self.client.get(
+            reverse("ajukan-penutupan", kwargs={"nomor": izin.nomor_izin})
+        )
+        self.assertEqual(tanggapan.status_code, 200)
+        self.assertNotContains(tanggapan, "Belum dapat diajukan")
+        self.assertNotContains(tanggapan, "disabled")
+
+    def test_gagal_tanggal_masa_depan_jawaban_tetap(self):
+        izin = izin_disetujui(self.m)
+        besok = timezone.localdate() + timedelta(days=1)
+        data = self._data_post(
+            tanggal_selesai_aktual=besok.isoformat()
+        )
+        data[f"penutupan_{self.item[0].pk}"] = "tidak"
+        data[f"keterangan_tutup_{self.item[0].pk}"] = "Sisa material"
+        tanggapan = self.client.post(
+            reverse("ajukan-penutupan", kwargs={"nomor": izin.nomor_izin}),
+            data,
+        )
+        self.assertEqual(tanggapan.status_code, 200)
+        self.assertContains(
+            tanggapan, "tidak boleh di masa depan"
+        )
+        # Radio + keterangan + isian terikat tetap tampil.
+        self.assertContains(
+            tanggapan,
+            f'name="penutupan_{self.item[0].pk}" value="tidak" checked',
+        )
+        self.assertContains(
+            tanggapan,
+            f'name="penutupan_{self.item[1].pk}" value="ya" checked',
+        )
+        self.assertContains(tanggapan, 'value="Sisa material"')
+        self.assertContains(tanggapan, "Catatan saya")
+        self.assertEqual(
+            PermohonanPenutupan.objects.filter(permohonan=izin).count(), 0
+        )
+
+    def test_gagal_terlalu_awal_jawaban_tetap(self):
+        izin = self._izin_berakhir_nanti()
+        data = self._data_post()
+        data[f"keterangan_tutup_{self.item[1].pk}"] = "Sudah rapi"
+        tanggapan = self.client.post(
+            reverse("ajukan-penutupan", kwargs={"nomor": izin.nomor_izin}),
+            data,
+        )
+        self.assertEqual(tanggapan.status_code, 200)
+        self.assertContains(tanggapan, "Belum dapat diajukan")
+        self.assertContains(
+            tanggapan,
+            f'name="penutupan_{self.item[1].pk}" value="ya" checked',
+        )
+        self.assertContains(tanggapan, 'value="Sudah rapi"')
+        self.assertEqual(
+            PermohonanPenutupan.objects.filter(permohonan=izin).count(), 0
+        )

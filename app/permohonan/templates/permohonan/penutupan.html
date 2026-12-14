@@ -9,6 +9,8 @@
   <div class="alert alert-warning"><p>Permit ini belum dapat ditutup — status saat ini: {{ izin.get_status_display }}. Hanya permit APPROVED yang dapat ditutup.</p></div>
 {% elif izin.penutupan_aktif %}
   <div class="alert alert-warning"><p>Permit ini sudah memiliki Formulir Penutupan yang sedang menunggu persetujuan ({{ izin.penutupan_aktif.get_status_penutupan_display }}).</p></div>
+{% elif terlalu_awal %}
+  <div class="alert alert-warning"><p><strong>Belum dapat diajukan.</strong> Formulir Penutupan baru dapat diajukan pada hari terakhir jadwal ({{ izin.tanggal_selesai|date:"d M Y" }}) atau setelahnya — hari ini masih {{ hari_ini|date:"d M Y" }}. Tombol ajukan dinonaktifkan sampai tanggal tersebut; tidak perlu mengisi formulir ini sekarang.</p></div>
 {% endif %}
 
 {% if form.non_field_errors %}
@@ -31,9 +33,9 @@
     <p>
       <strong>{{ item.teks_item }}</strong>
       {% if item.wajib %} <span class="badge bg-blue-lt">Wajib</span>{% endif %}<br>
-      <label><input type="radio" name="penutupan_{{ item.pk }}" value="ya"> Ya</label>
-      <label><input type="radio" name="penutupan_{{ item.pk }}" value="tidak"> Tidak</label>
-      <input type="text" name="keterangan_tutup_{{ item.pk }}" placeholder="Keterangan">
+      <label><input type="radio" name="penutupan_{{ item.pk }}" value="ya"{% if item.jawaban_tersimpan == "ya" %} checked{% endif %}> Ya</label>
+      <label><input type="radio" name="penutupan_{{ item.pk }}" value="tidak"{% if item.jawaban_tersimpan == "tidak" %} checked{% endif %}> Tidak</label>
+      <input type="text" name="keterangan_tutup_{{ item.pk }}" placeholder="Keterangan" value="{{ item.keterangan_tersimpan }}">
     </p>
   {% empty %}
     <p>Belum ada item checklist penutupan aktif — hubungi Administrator (HSE).</p>
@@ -42,7 +44,7 @@
   <h2>Pernyataan Pemohon</h2>
   <p>{{ form.pernyataan }} {{ form.pernyataan.label_tag }} {{ form.pernyataan.errors }}</p>
 
-  <p><button type="submit" class="btn btn-primary">Ajukan Formulir Penutupan</button></p>
+  <p><button type="submit" class="btn btn-primary"{% if tidak_bisa_diajukan %} disabled aria-disabled="true"{% endif %}>Ajukan Formulir Penutupan</button></p>
 </form>
 <p><a href="{% url 'detail-izin' nomor=izin.nomor_izin %}">Kembali ke detail permit</a></p>
 {% endblock %}

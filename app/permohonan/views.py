@@ -17,6 +17,7 @@ from django.core.exceptions import ValidationError
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views import View
 
 from data_master.models import (
@@ -273,21 +274,56 @@ class AjukanPenutupanView(View):
             nomor_izin=nomor,
         )
 
-    def _item_penutupan(self):
-        return ItemChecklistPenutupan.objects.filter(
-            aktif=True
-        ).order_by("urutan", "kode_item")
+    def _item_penutupan(self, data_terkirim=None):
+        """Item checklist penutupan, dengan jawaban terkirim bila ada.
+
+        Jawaban/keterangan dari POST yang gagal divalidasi ditempelkan
+        ke item agar template dapat menampilkannya lagi — pengiriman
+        yang ditolak tidak boleh menghapus isian pemohon.
+        """
+        daftar = list(
+            ItemChecklistPenutupan.objects.filter(aktif=True).order_by(
+                "urutan", "kode_item"
+            )
+        )
+        for item in daftar:
+            item.jawaban_tersimpan = ""
+            item.keterangan_tersimpan = ""
+            if data_terkirim is not None:
+                item.jawaban_tersimpan = (
+                    data_terkirim.get(f"penutupan_{item.pk}") or ""
+                ).strip()
+                item.keterangan_tersimpan = (
+                    data_terkirim.get(f"keterangan_tutup_{item.pk}") or ""
+                ).strip()
+        return daftar
+
+    def _konteks(self, izin, form, data_terkirim=None):
+        hari_ini = timezone.localdate()
+        terlalu_awal = (
+            izin.status == "APPROVED"
+            and izin.penutupan_aktif is None
+            and hari_ini < izin.tanggal_selesai
+        )
+        return {
+            "izin": izin,
+            "form": form,
+            "daftar_penutupan": self._item_penutupan(data_terkirim),
+            "hari_ini": hari_ini,
+            "terlalu_awal": terlalu_awal,
+            "tidak_bisa_diajukan": (
+                izin.status != "APPROVED"
+                or izin.penutupan_aktif is not None
+                or terlalu_awal
+            ),
+        }
 
     def get(self, request, nomor):
         izin = self._muat_izin(nomor)
         return render(
             request,
             self.template_name,
-            {
-                "izin": izin,
-                "form": FormulirPenutupan(permohonan=izin),
-                "daftar_penutupan": self._item_penutupan(),
-            },
+            self._konteks(izin, FormulirPenutupan(permohonan=izin)),
         )
 
     def post(self, request, nomor):
@@ -297,11 +333,7 @@ class AjukanPenutupanView(View):
             return render(
                 request,
                 self.template_name,
-                {
-                    "izin": izin,
-                    "form": form,
-                    "daftar_penutupan": self._item_penutupan(),
-                },
+                self._konteks(izin, form, request.POST),
             )
         try:
             ajukan_penutupan(
@@ -312,11 +344,7 @@ class AjukanPenutupanView(View):
             return render(
                 request,
                 self.template_name,
-                {
-                    "izin": izin,
-                    "form": form,
-                    "daftar_penutupan": self._item_penutupan(),
-                },
+                self._konteks(izin, form, request.POST),
             )
         messages.success(
             request,
