@@ -26,7 +26,7 @@
 </table>
 
 {% if izin.status == "APPROVED" and not izin.penutupan_aktif %}
-<p><a href="{% url 'ajukan-penutupan' nomor=izin.nomor_izin %}">Ajukan Formulir Penutupan</a></p>
+<p><a href="{% url 'ajukan-penutupan' nomor=izin.nomor_izin %}" class="btn btn-success">Ajukan Formulir Penutupan</a></p>
 {% endif %}
 
 <h2>Pekerja</h2>

@@ -51,7 +51,7 @@
     <input type="hidden" name="aksi" value="setuju">
     <p><button type="submit" class="btn btn-primary">Setujui {% if penutupan %}Penutupan{% else %}Permit{% endif %}</button></p>
   </form>
-  <p><a href="{% if penutupan %}{% url 'persetujuan-penutupan' %}?token={{ token }}&amp;aksi=tolak{% else %}{% url 'persetujuan' %}?token={{ token }}&amp;aksi=tolak{% endif %}">Tolak {% if penutupan %}penutupan{% else %}permit{% endif %} ini</a></p>
+  <p><a href="{% if penutupan %}{% url 'persetujuan-penutupan' %}?token={{ token }}&amp;aksi=tolak{% else %}{% url 'persetujuan' %}?token={{ token }}&amp;aksi=tolak{% endif %}" class="btn btn-outline-danger">Tolak {% if penutupan %}penutupan{% else %}permit{% endif %} ini</a></p>
 {% endif %}
 <p><a href="{% url 'detail-izin' nomor=izin.nomor_izin %}">Lihat detail permit</a></p>
 {% endblock %}

@@ -3,6 +3,7 @@ email tahap setelah penyetuju ditunjuk belakangan."""
 
 from unittest.mock import patch
 
+from django.contrib.auth import get_user_model
 from django.core import mail
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
@@ -203,3 +204,49 @@ class UjiKirimUlangSetelahPenyetujuDitunjuk(TestCase):
         self.assertIn("eko@expertpath.id", terkirim)
         self.assertIn("fitri@expertpath.id", terkirim)
         self.assertEqual(hse_baru.email, "fitri@expertpath.id")
+
+
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend"
+)
+class UjiTombolPenutupanDanNotifikasi(TestCase):
+    """Tombol penutupan harus terlihat sebagai tombol (bukan teks
+    polos), dan tombol kirim ulang di Konsol bernama
+    "Kirim Ulang Notifikasi"."""
+
+    def setUp(self):
+        self.m = buat_data_master()
+        self.client = Client()
+        self.izin = ajukan_permohonan(data_pengajuan(self.m))
+
+    def test_tombol_penutupan_tampil_sebagai_tombol_saat_approved(self):
+        self.izin.status = "APPROVED"
+        self.izin.save(update_fields=["status"])
+        tanggapan = self.client.get(
+            reverse("detail-izin", kwargs={"nomor": self.izin.nomor_izin})
+        )
+        self.assertEqual(tanggapan.status_code, 200)
+        self.assertContains(
+            tanggapan,
+            'class="btn btn-success">Ajukan Formulir Penutupan</a>',
+        )
+
+    def test_tombol_penutupan_tidak_tampil_bila_belum_approved(self):
+        self.assertNotEqual(self.izin.status, "APPROVED")
+        tanggapan = self.client.get(
+            reverse("detail-izin", kwargs={"nomor": self.izin.nomor_izin})
+        )
+        self.assertEqual(tanggapan.status_code, 200)
+        self.assertNotContains(tanggapan, "Ajukan Formulir Penutupan")
+
+    def test_konsol_detail_tombol_kirim_ulang_notifikasi(self):
+        admin = get_user_model().objects.create_superuser(
+            username="aries",
+            email="aries@expertpath.id",
+            password="rahasia-uji-123",
+        )
+        self.client.force_login(admin)
+        tanggapan = self.client.get(f"/konsol/izin/{self.izin.pk}/")
+        self.assertEqual(tanggapan.status_code, 200)
+        self.assertContains(tanggapan, "Kirim Ulang Notifikasi")
+        self.assertNotContains(tanggapan, "Kirim Ulang Email Tahap")

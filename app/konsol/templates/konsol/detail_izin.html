@@ -28,7 +28,7 @@
 
 <form method="post" action="{% url 'kirim-ulang' pk=izin.pk %}">
   {% csrf_token %}
-  <p><button type="submit" class="btn btn-primary">Kirim Ulang Email Tahap</button></p>
+  <p><button type="submit" class="btn btn-primary">Kirim Ulang Notifikasi</button></p>
 </form>
 
 <h2>Pekerja</h2>
@@ -91,7 +91,7 @@
 {% if penutupan.status_penutupan|slice:":15" == "PENDING_CLOSING" %}
 <form method="post" action="{% url 'kirim-ulang-penutupan' pk=penutupan.pk %}">
   {% csrf_token %}
-  <p><button type="submit" class="btn btn-primary">Kirim Ulang Email Tahap Penutupan</button></p>
+  <p><button type="submit" class="btn btn-primary">Kirim Ulang Notifikasi Penutupan</button></p>
 </form>
 {% endif %}
 {% empty %}
